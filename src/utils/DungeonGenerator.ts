@@ -1769,19 +1769,19 @@ export class DungeonGenerator {
       }
 
       // 10b. Locked & Trapped Chests
+      const bandCfg = puzzleConfig.chest.tierWeightsByFloorBand.find(b => floorNumber <= b.maxFloor)
+        ?? puzzleConfig.chest.tierWeightsByFloorBand[puzzleConfig.chest.tierWeightsByFloorBand.length - 1];
+
+      const rollChestTier = (): ChestTier => {
+        const total = bandCfg.simple + bandCfg.sturdy + bandCfg.masterwork;
+        let r = puzzleRng() * total;
+        if (r < bandCfg.simple) return 'simple';
+        r -= bandCfg.simple;
+        if (r < bandCfg.sturdy) return 'sturdy';
+        return 'masterwork';
+      };
+
       if (floorNumber >= puzzleConfig.chest.minFloor) {
-        const bandCfg = puzzleConfig.chest.tierWeightsByFloorBand.find(b => floorNumber <= b.maxFloor)
-          ?? puzzleConfig.chest.tierWeightsByFloorBand[puzzleConfig.chest.tierWeightsByFloorBand.length - 1];
-
-        const rollChestTier = (): ChestTier => {
-          const total = bandCfg.simple + bandCfg.sturdy + bandCfg.masterwork;
-          let r = puzzleRng() * total;
-          if (r < bandCfg.simple) return 'simple';
-          r -= bandCfg.simple;
-          if (r < bandCfg.sturdy) return 'sturdy';
-          return 'masterwork';
-        };
-
         for (let slot = 0; slot < puzzleConfig.chest.maxPerFloor; slot++) {
           if (puzzleRng() >= puzzleConfig.chest.chancePerSlot) continue;
           const chestRooms = shuffleWithPuzzleRng(
@@ -1823,6 +1823,205 @@ export class DungeonGenerator {
               }
             });
             break;
+          }
+        }
+      }
+
+      // 10c. Part B Puzzles (strictly after all Part A puzzleRng draws)
+      const partBEligibleRooms = rooms.filter(r =>
+        r.id !== 0 &&
+        r.type !== 'boss' &&
+        r.id !== vaultRoom?.id &&
+        r.id !== overgrownGrove?.roomIndex
+      );
+
+      // 10c-1. Nine-Tile Picture Puzzle
+      if (floorNumber >= puzzleConfig.tilePuzzle.minFloor && puzzleRng() < puzzleConfig.tilePuzzle.chancePerFloor) {
+        const tpRooms = shuffleWithPuzzleRng(partBEligibleRooms);
+        for (const r of tpRooms) {
+          const tiles = getFreeInteriorTiles(r);
+          if (tiles.length === 0) continue;
+          const pos = tiles[0];
+          allOccupied.add(`${pos.x},${pos.y}`);
+          const pictureIds = ['guild_crest', 'sun_mountains', 'ancient_tree', 'dragon_head'];
+          const pictureId = pictureIds[Math.floor(puzzleRng() * pictureIds.length)];
+          const rotations: number[] = [];
+          for (let i = 0; i < 9; i++) {
+            rotations.push(Math.floor(puzzleRng() * 4));
+          }
+          while (rotations.filter(rot => rot !== 0).length < puzzleConfig.tilePuzzle.minScrambledTiles) {
+            const zeroIndices = rotations.map((rot, idx) => (rot === 0 ? idx : -1)).filter(idx => idx !== -1);
+            if (zeroIndices.length === 0) break;
+            const pickIdx = zeroIndices[Math.floor(puzzleRng() * zeroIndices.length)];
+            rotations[pickIdx] = 1 + Math.floor(puzzleRng() * 3);
+          }
+          const par = rotations.reduce((sum, k) => sum + Math.min(k, 4 - k), 0);
+          hiddenFeatures.push({
+            id: 'tile_puzzle_0',
+            kind: 'tile_puzzle',
+            x: pos.x,
+            y: pos.y,
+            roomIndex: r.id,
+            stepReveal: true,
+            data: { pictureId, rotations, par, moves: 0, solved: false }
+          });
+          break;
+        }
+      }
+
+      // 10c-2. Rune Altar + Inscription (different rooms)
+      if (floorNumber >= puzzleConfig.runeAltar.minFloor && puzzleRng() < puzzleConfig.runeAltar.chancePerFloor) {
+        const raRooms = shuffleWithPuzzleRng(partBEligibleRooms);
+        let altarRoom: DungeonRoom | null = null;
+        let altarPos: GridPos | null = null;
+        let inscRoom: DungeonRoom | null = null;
+        let inscPos: GridPos | null = null;
+
+        for (const r of raRooms) {
+          const tiles = getFreeInteriorTiles(r);
+          if (tiles.length === 0) continue;
+          if (!altarRoom) {
+            altarRoom = r;
+            altarPos = tiles[0];
+          } else if (r.id !== altarRoom.id) {
+            inscRoom = r;
+            inscPos = tiles[0];
+            break;
+          }
+        }
+
+        if (altarRoom && altarPos && inscRoom && inscPos) {
+          allOccupied.add(`${altarPos.x},${altarPos.y}`);
+          allOccupied.add(`${inscPos.x},${inscPos.y}`);
+          const glyphs = ['☀', '☾', '🔥', '🌊', '🍃', '⚡'];
+          const seqCfg = puzzleConfig.runeAltar.sequenceLengthByFloor.find(b => floorNumber <= b.maxFloor)
+            ?? puzzleConfig.runeAltar.sequenceLengthByFloor[puzzleConfig.runeAltar.sequenceLengthByFloor.length - 1];
+          const sequence: string[] = [];
+          for (let i = 0; i < seqCfg.length; i++) {
+            sequence.push(glyphs[Math.floor(puzzleRng() * glyphs.length)]);
+          }
+          hiddenFeatures.push({
+            id: 'rune_altar_0',
+            kind: 'rune_altar',
+            x: altarPos.x,
+            y: altarPos.y,
+            roomIndex: altarRoom.id,
+            stepReveal: true,
+            data: {
+              sequence,
+              solved: false,
+              broken: false,
+              wrongCount: 0,
+              lockoutUntilMs: 0,
+              notesRead: false
+            }
+          });
+          hiddenFeatures.push({
+            id: 'rune_inscription_0',
+            kind: 'inscription',
+            x: inscPos.x,
+            y: inscPos.y,
+            roomIndex: inscRoom.id,
+            stepReveal: true,
+            data: {
+              sequence,
+              targetAltarId: 'rune_altar_0',
+              read: false
+            }
+          });
+        }
+      }
+
+      // 10c-3. Collapsed Passage (cracked_wall)
+      if (floorNumber >= puzzleConfig.crackedWall.minFloor && puzzleRng() < puzzleConfig.crackedWall.chancePerFloor) {
+        const minLen = puzzleConfig.crackedWall.tunnelLengthMin;
+        const maxLen = puzzleConfig.crackedWall.tunnelLengthMax;
+        const tunnelLen = minLen + Math.floor(puzzleRng() * (maxLen - minLen + 1));
+        const cwRooms = shuffleWithPuzzleRng(partBEligibleRooms);
+
+        let placedWall = false;
+        for (const r of cwRooms) {
+          if (placedWall) break;
+          const edgeCandidates: Array<{ wx: number; wy: number; dx: number; dy: number; rx: number; ry: number }> = [];
+          for (let y = r.y; y < r.y + r.height; y++) {
+            if (gridMatrix[y]?.[r.x] === 0) edgeCandidates.push({ wx: r.x - 1, wy: y, dx: -1, dy: 0, rx: r.x, ry: y });
+            if (gridMatrix[y]?.[r.x + r.width - 1] === 0) edgeCandidates.push({ wx: r.x + r.width, wy: y, dx: 1, dy: 0, rx: r.x + r.width - 1, ry: y });
+          }
+          for (let x = r.x; x < r.x + r.width; x++) {
+            if (gridMatrix[r.y]?.[x] === 0) edgeCandidates.push({ wx: x, wy: r.y - 1, dx: 0, dy: -1, rx: x, ry: r.y });
+            if (gridMatrix[r.y + r.height - 1]?.[x] === 0) edgeCandidates.push({ wx: x, wy: r.y + r.height, dx: 0, dy: 1, rx: x, ry: r.y + r.height - 1 });
+          }
+
+          for (const cand of shuffleWithPuzzleRng(edgeCandidates)) {
+            const tunnelTiles: GridPos[] = [];
+            for (let i = 0; i < tunnelLen; i++) {
+              tunnelTiles.push({ x: cand.wx + i * cand.dx, y: cand.wy + i * cand.dy });
+            }
+            const cx = cand.wx + (tunnelLen + 1) * cand.dx;
+            const cy = cand.wy + (tunnelLen + 1) * cand.dy;
+            const alcoveTiles: GridPos[] = [];
+            for (let ay = cy - 1; ay <= cy + 1; ay++) {
+              for (let ax = cx - 1; ax <= cx + 1; ax++) {
+                alcoveTiles.push({ x: ax, y: ay });
+              }
+            }
+
+            const allPassage = [...tunnelTiles, ...alcoveTiles];
+            let valid = true;
+            for (let idx = 0; idx < allPassage.length && valid; idx++) {
+              const t = allPassage[idx];
+              if (t.x <= 0 || t.x >= width - 1 || t.y <= 0 || t.y >= height - 1) {
+                valid = false;
+                break;
+              }
+              if (gridMatrix[t.y]?.[t.x] !== 1 || allOccupied.has(`${t.x},${t.y}`)) {
+                valid = false;
+                break;
+              }
+              const ortho = [
+                { x: t.x + 1, y: t.y },
+                { x: t.x - 1, y: t.y },
+                { x: t.x, y: t.y + 1 },
+                { x: t.x, y: t.y - 1 }
+              ];
+              for (const n of ortho) {
+                if (gridMatrix[n.y]?.[n.x] === 0) {
+                  // Only tunnelTiles[0] may touch (cand.rx, cand.ry)
+                  if (!(idx === 0 && n.x === cand.rx && n.y === cand.ry)) {
+                    valid = false;
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (valid) {
+              const chestTier = rollChestTier();
+              const chestTrapped = puzzleRng() < puzzleConfig.chest.trapChance;
+              const trapTypes = puzzleConfig.trap.types;
+              const chestTrapType = chestTrapped && trapTypes.length > 0
+                ? trapTypes[Math.floor(puzzleRng() * trapTypes.length)]
+                : null;
+              allOccupied.add(`${tunnelTiles[0].x},${tunnelTiles[0].y}`);
+              hiddenFeatures.push({
+                id: 'cracked_wall_0',
+                kind: 'cracked_wall',
+                x: tunnelTiles[0].x,
+                y: tunnelTiles[0].y,
+                roomIndex: r.id,
+                stepReveal: false,
+                data: {
+                  tunnelTiles,
+                  alcoveTiles,
+                  broken: false,
+                  chestTier,
+                  chestTrapped,
+                  chestTrapType
+                }
+              });
+              placedWall = true;
+              break;
+            }
           }
         }
       }

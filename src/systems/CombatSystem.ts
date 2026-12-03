@@ -69,11 +69,14 @@ export class CombatSystem {
         }
       }
 
-      // Tame cancel: victim is a party member -> cancel tame channel if channelling
+      // Tame & Puzzle cancel/modal close: victim is a party member
       if (victim && (this.party.includes(victim as Player) || (victim as any).isPartyMember)) {
         const sc = (this.scene as any) || (victim as any).scene;
         if (sc && typeof sc.cancelTameChannelOnDamage === 'function') {
           sc.cancelTameChannelOnDamage(victim);
+        }
+        if (sc && typeof sc.onPartyMemberDamagedForPuzzles === 'function') {
+          sc.onPartyMemberDamagedForPuzzles(victim);
         }
       }
     };

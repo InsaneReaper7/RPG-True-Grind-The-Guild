@@ -7,7 +7,7 @@
 ✓ PASS: All 97 combat classes have exactly 5 skills.
 
 3. Checking status effect references...
-✓ PASS: All status references exist in statusEffects.json (58 valid statuses).
+✓ PASS: All status references exist in statusEffects.json (59 valid statuses).
 
 4. Checking requirement targets (recursing into anyOf/oneOf)...
 ✓ PASS: Every requirement target exists across all classes and skills.

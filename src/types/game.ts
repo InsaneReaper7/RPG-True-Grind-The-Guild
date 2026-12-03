@@ -1566,7 +1566,11 @@ export type HiddenFeatureKind =
   | 'cache'
   | 'secret_door'
   | 'lever'
-  | 'locked_chest';
+  | 'locked_chest'
+  | 'tile_puzzle'
+  | 'rune_altar'
+  | 'inscription'
+  | 'cracked_wall';
 
 export type ChestTier = 'simple' | 'sturdy' | 'masterwork';
 
@@ -1587,6 +1591,10 @@ export interface PuzzleConfig {
     lever: number;
     locked_chest: number;
     trap: number;
+    tile_puzzle: number;
+    rune_altar: number;
+    inscription: number;
+    cracked_wall: number;
     [key: string]: number;
   };
   lockpickExp: {
@@ -1621,6 +1629,34 @@ export interface PuzzleConfig {
     bladeDamagePercent: number;
     bonusLootRolls: number;
     types: Array<'poison' | 'blade'>;
+  };
+  tilePuzzle: {
+    minFloor: number;
+    chancePerFloor: number;
+    minScrambledTiles: number;
+    solveExp: number;
+    lootRolls: number;
+    parBonusLootRolls: number;
+  };
+  runeAltar: {
+    minFloor: number;
+    chancePerFloor: number;
+    sequenceLengthByFloor: Array<{ maxFloor: number; length: number }>;
+    readExp: number;
+    solveExp: number;
+    lootRolls: number;
+    maxWrong: number;
+    lockoutMs: number;
+    blessingStatusId: string;
+  };
+  crackedWall: {
+    minFloor: number;
+    chancePerFloor: number;
+    tunnelLengthMin: number;
+    tunnelLengthMax: number;
+    channelMs: number;
+    miningExp: number;
+    alcoveNodeCount: number;
   };
 }
 

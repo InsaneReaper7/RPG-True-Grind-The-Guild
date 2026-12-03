@@ -1135,7 +1135,10 @@ export class DataLoader {
       }
     } catch { /* fallback */ }
     return {
-      perceptionExpOnReveal: { secret_door: 15, lever: 10, locked_chest: 10, trap: 10 },
+      perceptionExpOnReveal: {
+        secret_door: 15, lever: 10, locked_chest: 10, trap: 10,
+        tile_puzzle: 10, rune_altar: 10, inscription: 10, cracked_wall: 15
+      },
       lockpickExp: { doorSuccess: 40, chestSuccess: 35, lever: 20, disarm: 25, fail: 5 },
       vault: { minFloor: 3, chancePerFloor: 0.35, enemyMultiplier: 2, nodeMultiplier: 2, doorLockPenalty: 0.15 },
       chest: {
@@ -1154,7 +1157,24 @@ export class DataLoader {
         ],
         trapChance: 0.3
       },
-      trap: { disarmPenalty: 0.10, bladeDamagePercent: 0.15, bonusLootRolls: 1, types: ['poison', 'blade'] }
+      trap: { disarmPenalty: 0.10, bladeDamagePercent: 0.15, bonusLootRolls: 1, types: ['poison', 'blade'] },
+      tilePuzzle: { minFloor: 2, chancePerFloor: 0.25, minScrambledTiles: 4, solveExp: 40, lootRolls: 2, parBonusLootRolls: 1 },
+      runeAltar: {
+        minFloor: 4,
+        chancePerFloor: 0.25,
+        sequenceLengthByFloor: [
+          { maxFloor: 5, length: 3 },
+          { maxFloor: 10, length: 4 },
+          { maxFloor: 9999, length: 5 }
+        ],
+        readExp: 10,
+        solveExp: 45,
+        lootRolls: 1,
+        maxWrong: 3,
+        lockoutMs: 30000,
+        blessingStatusId: 'rune_blessing'
+      },
+      crackedWall: { minFloor: 2, chancePerFloor: 0.30, tunnelLengthMin: 3, tunnelLengthMax: 5, channelMs: 4000, miningExp: 30, alcoveNodeCount: 2 }
     };
   }
 

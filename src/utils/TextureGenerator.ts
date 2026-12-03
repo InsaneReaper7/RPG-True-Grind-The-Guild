@@ -3017,6 +3017,345 @@ export class TextureGenerator {
       g.generateTexture('locked-chest-jammed', tileSize, tileSize);
       g.destroy();
     }
+
+    // Checklist 11 Part B: Tile Puzzle, Rune Altar, Inscription, Cracked Wall textures
+    if (!scene.textures.exists('tile-puzzle')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x475569, 1);
+      g.fillRect(3, 3, tileSize - 6, tileSize - 6);
+      g.lineStyle(2, 0x94a3b8, 1);
+      g.strokeRect(3, 3, tileSize - 6, tileSize - 6);
+      g.lineStyle(1, 0x1e293b, 1);
+      g.lineBetween(12, 4, 12, tileSize - 4);
+      g.lineBetween(20, 4, 20, tileSize - 4);
+      g.lineBetween(4, 12, tileSize - 4, 12);
+      g.lineBetween(4, 20, tileSize - 4, 20);
+      g.generateTexture('tile-puzzle', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('tile-puzzle-solved')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x334155, 1);
+      g.fillRect(3, 3, tileSize - 6, tileSize - 6);
+      g.lineStyle(2, 0xfacc15, 1);
+      g.strokeRect(3, 3, tileSize - 6, tileSize - 6);
+      g.fillStyle(0x22c55e, 1);
+      g.fillCircle(tileSize / 2, tileSize / 2, 5);
+      g.generateTexture('tile-puzzle-solved', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('rune-altar')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x312e81, 1);
+      g.fillRect(4, 6, tileSize - 8, tileSize - 10);
+      g.lineStyle(2, 0xa78bfa, 1);
+      g.strokeRect(4, 6, tileSize - 8, tileSize - 10);
+      g.fillStyle(0x38bdf8, 1);
+      g.fillCircle(tileSize / 2, tileSize / 2, 4);
+      g.generateTexture('rune-altar', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('rune-altar-spent')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x1e1b4b, 1);
+      g.fillRect(4, 6, tileSize - 8, tileSize - 10);
+      g.lineStyle(2, 0x475569, 1);
+      g.strokeRect(4, 6, tileSize - 8, tileSize - 10);
+      g.fillStyle(0x64748b, 1);
+      g.fillCircle(tileSize / 2, tileSize / 2, 3);
+      g.generateTexture('rune-altar-spent', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('rune-altar-broken')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x27272a, 1);
+      g.fillRect(4, 6, tileSize - 8, tileSize - 10);
+      g.lineStyle(2, 0xef4444, 1);
+      g.lineBetween(6, 8, tileSize - 6, tileSize - 6);
+      g.lineBetween(tileSize - 6, 8, 6, tileSize - 6);
+      g.generateTexture('rune-altar-broken', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('rune-inscription')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x334155, 1);
+      g.fillRect(6, 4, tileSize - 12, tileSize - 8);
+      g.lineStyle(1, 0x38bdf8, 1);
+      g.lineBetween(9, 10, tileSize - 9, 10);
+      g.lineBetween(9, 16, tileSize - 9, 16);
+      g.lineBetween(9, 22, tileSize - 9, 22);
+      g.generateTexture('rune-inscription', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('cracked-wall')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x475569, 1);
+      g.fillRect(0, 0, tileSize, tileSize);
+      g.lineStyle(2, 0x0f172a, 1);
+      g.lineBetween(6, 4, 15, 14);
+      g.lineBetween(15, 14, 11, 22);
+      g.lineBetween(11, 22, 22, 29);
+      g.lineBetween(15, 14, 26, 10);
+      g.generateTexture('cracked-wall', tileSize, tileSize);
+      g.destroy();
+    }
+
+    TextureGenerator.generateNineTilePictures();
+  }
+
+  public static nineTilePictures: Record<string, { name: string; slices: string[] }> | null = null;
+
+  public static generateNineTilePictures(): Record<string, { name: string; slices: string[] }> {
+    if (TextureGenerator.nineTilePictures) return TextureGenerator.nineTilePictures;
+
+    const defs: Array<{ id: string; name: string; draw: (ctx: CanvasRenderingContext2D, s: number) => void }> = [
+      {
+        id: 'guild_crest',
+        name: 'Guild Crest',
+        draw: (ctx, s) => {
+          const g = ctx.createLinearGradient(0, 0, s, s);
+          g.addColorStop(0, '#1e293b');
+          g.addColorStop(1, '#0f172a');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, s, s);
+          // Shield
+          ctx.fillStyle = '#1d4ed8';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(s * 0.22, s * 0.16);
+          ctx.lineTo(s * 0.78, s * 0.16);
+          ctx.lineTo(s * 0.74, s * 0.62);
+          ctx.lineTo(s * 0.5, s * 0.88);
+          ctx.lineTo(s * 0.26, s * 0.62);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Diagonal sword + banner
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(s * 0.28, s * 0.72);
+          ctx.lineTo(s * 0.76, s * 0.24);
+          ctx.stroke();
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(s * 0.42, s * 0.34, s * 0.16, s * 0.08);
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(s * 0.35, s * 0.32, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      {
+        id: 'sun_mountains',
+        name: 'Sun Over Mountains',
+        draw: (ctx, s) => {
+          const sky = ctx.createLinearGradient(0, 0, s, s);
+          sky.addColorStop(0, '#0284c7');
+          sky.addColorStop(1, '#7c3aed');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, s, s);
+          // Off-center sun + rays
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(s * 0.68, s * 0.28, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          for (let a = 0; a < 7; a++) {
+            const ang = (a / 7) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(s * 0.68 + Math.cos(ang) * 22, s * 0.28 + Math.sin(ang) * 22);
+            ctx.lineTo(s * 0.68 + Math.cos(ang) * 30, s * 0.28 + Math.sin(ang) * 30);
+            ctx.stroke();
+          }
+          // Asymmetric mountain peaks
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.moveTo(0, s);
+          ctx.lineTo(s * 0.28, s * 0.42);
+          ctx.lineTo(s * 0.52, s * 0.74);
+          ctx.lineTo(s * 0.78, s * 0.48);
+          ctx.lineTo(s, s * 0.8);
+          ctx.lineTo(s, s);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(s * 0.28, s * 0.42);
+          ctx.lineTo(s * 0.21, s * 0.56);
+          ctx.lineTo(s * 0.35, s * 0.55);
+          ctx.closePath();
+          ctx.fill();
+        }
+      },
+      {
+        id: 'ancient_tree',
+        name: 'Ancient Tree',
+        draw: (ctx, s) => {
+          const bg = ctx.createLinearGradient(0, 0, s, s);
+          bg.addColorStop(0, '#064e3b');
+          bg.addColorStop(1, '#1e293b');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, s, s);
+          // Trunk & roots
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(s * 0.43, s * 0.44, s * 0.14, s * 0.46);
+          ctx.beginPath();
+          ctx.moveTo(s * 0.43, s * 0.84);
+          ctx.lineTo(s * 0.24, s * 0.94);
+          ctx.lineTo(s * 0.72, s * 0.94);
+          ctx.lineTo(s * 0.57, s * 0.84);
+          ctx.closePath();
+          ctx.fill();
+          // Asymmetric canopy
+          ctx.fillStyle = '#16a34a';
+          ctx.beginPath();
+          ctx.arc(s * 0.48, s * 0.34, 26, 0, Math.PI * 2);
+          ctx.arc(s * 0.30, s * 0.42, 18, 0, Math.PI * 2);
+          ctx.arc(s * 0.68, s * 0.38, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(s * 0.64, s * 0.32, 5, 0, Math.PI * 2);
+          ctx.arc(s * 0.34, s * 0.40, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      {
+        id: 'dragon_head',
+        name: "Dragon's Head",
+        draw: (ctx, s) => {
+          const bg = ctx.createLinearGradient(0, 0, s, s);
+          bg.addColorStop(0, '#450a0a');
+          bg.addColorStop(1, '#1c1917');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, s, s);
+          // Horns & snout facing right
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.moveTo(s * 0.18, s * 0.30);
+          ctx.lineTo(s * 0.66, s * 0.28);
+          ctx.lineTo(s * 0.88, s * 0.48);
+          ctx.lineTo(s * 0.72, s * 0.64);
+          ctx.lineTo(s * 0.32, s * 0.72);
+          ctx.lineTo(s * 0.16, s * 0.56);
+          ctx.closePath();
+          ctx.fill();
+          // Gold horns
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.moveTo(s * 0.24, s * 0.30);
+          ctx.lineTo(s * 0.10, s * 0.10);
+          ctx.lineTo(s * 0.36, s * 0.26);
+          ctx.closePath();
+          ctx.fill();
+          // Eye & flame
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(s * 0.52, s * 0.38, 10, 6);
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(s * 0.84, s * 0.54);
+          ctx.lineTo(s * 0.96, s * 0.62);
+          ctx.lineTo(s * 0.80, s * 0.72);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    ];
+
+    const result: Record<string, { name: string; slices: string[] }> = {};
+    const testCanvas = typeof document !== 'undefined' ? document.createElement?.('canvas') : null;
+    const testCtx = testCanvas?.getContext?.('2d') as any;
+    const hasDomCanvas = Boolean(
+      typeof HTMLCanvasElement !== 'undefined' &&
+      testCtx &&
+      typeof testCtx.createLinearGradient === 'function' &&
+      testCtx.createLinearGradient(0, 0, 1, 1)
+    );
+
+    if (!hasDomCanvas) {
+      for (const d of defs) {
+        result[d.id] = { name: d.name, slices: new Array(9).fill('') };
+      }
+      TextureGenerator.nineTilePictures = result;
+      return result;
+    }
+
+    const size = 144;
+    const sliceSize = 48;
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = size;
+    fullCanvas.height = size;
+    const fullCtx = fullCanvas.getContext?.('2d');
+    if (!fullCtx) {
+      for (const d of defs) {
+        result[d.id] = { name: d.name, slices: new Array(9).fill('') };
+      }
+      TextureGenerator.nineTilePictures = result;
+      return result;
+    }
+
+    const sliceCanvas = document.createElement('canvas');
+    sliceCanvas.width = sliceSize;
+    sliceCanvas.height = sliceSize;
+    const sliceCtx = sliceCanvas.getContext('2d')!;
+
+    const rotCanvas = document.createElement('canvas');
+    rotCanvas.width = sliceSize;
+    rotCanvas.height = sliceSize;
+    const rotCtx = rotCanvas.getContext('2d')!;
+
+    for (const def of defs) {
+      fullCtx.clearRect(0, 0, size, size);
+      def.draw(fullCtx, size);
+      // Subtle directional stone-frame bevel per slice so every slice is strictly asymmetric under 90°/180°/270°
+      const slices: string[] = [];
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          sliceCtx.clearRect(0, 0, sliceSize, sliceSize);
+          sliceCtx.drawImage(fullCanvas, col * sliceSize, row * sliceSize, sliceSize, sliceSize, 0, 0, sliceSize, sliceSize);
+          // Top-left highlight + unique top-right corner notch for orientation clarity
+          sliceCtx.fillStyle = 'rgba(255,255,255,0.18)';
+          sliceCtx.fillRect(0, 0, sliceSize, 2);
+          sliceCtx.fillStyle = 'rgba(0,0,0,0.28)';
+          sliceCtx.fillRect(0, sliceSize - 2, sliceSize, 2);
+          sliceCtx.fillStyle = 'rgba(251,191,36,0.35)';
+          sliceCtx.fillRect(sliceSize - 5, 2, 3, 3);
+
+          // Verify all 4 rotations differ by pixel comparison
+          const hashes: string[] = [];
+          for (let r = 0; r < 4; r++) {
+            rotCtx.save();
+            rotCtx.clearRect(0, 0, sliceSize, sliceSize);
+            rotCtx.translate(sliceSize / 2, sliceSize / 2);
+            rotCtx.rotate((r * Math.PI) / 2);
+            rotCtx.drawImage(sliceCanvas, -sliceSize / 2, -sliceSize / 2);
+            rotCtx.restore();
+            const img = rotCtx.getImageData(0, 0, sliceSize, sliceSize).data;
+            let sig = '';
+            for (let p = 0; p < img.length; p += 16) {
+              sig += String.fromCharCode(65 + (img[p] & 15)) + String.fromCharCode(65 + (img[p + 1] & 15));
+            }
+            hashes.push(sig);
+          }
+          if (new Set(hashes).size !== 4) {
+            console.error(`[NineTilePicture] Slice (${row},${col}) of ${def.id} failed 4-rotation uniqueness check!`);
+          }
+          slices.push(sliceCanvas.toDataURL ? sliceCanvas.toDataURL() : '');
+        }
+      }
+      result[def.id] = { name: def.name, slices };
+    }
+
+    TextureGenerator.nineTilePictures = result;
+    return result;
   }
 }
 

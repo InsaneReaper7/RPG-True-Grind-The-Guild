@@ -81,6 +81,22 @@ export class HUD {
   private puzzlePromptActionsEl: HTMLElement | null = null;
   private puzzlePromptCloseEl: HTMLElement | null = null;
   private activePuzzlePromptFeatureId: string | null = null;
+  private tilePuzzleModalEl: HTMLElement | null = null;
+  private tilePuzzleGridEl: HTMLElement | null = null;
+  private tilePuzzleMovesEl: HTMLElement | null = null;
+  private tilePuzzlePicNameEl: HTMLElement | null = null;
+  private tilePuzzleCloseBtn: HTMLElement | null = null;
+  private runeAltarModalEl: HTMLElement | null = null;
+  private runeAltarNotesEl: HTMLElement | null = null;
+  private runeAltarLockoutEl: HTMLElement | null = null;
+  private runeAltarEntryEl: HTMLElement | null = null;
+  private runeAltarGlyphsEl: HTMLElement | null = null;
+  private runeAltarClearBtn: HTMLElement | null = null;
+  private runeAltarSubmitBtn: HTMLElement | null = null;
+  private runeAltarCloseBtn: HTMLElement | null = null;
+  private runeAltarCurrentEntry: string[] = [];
+  private activeRuneAltarFeature: any = null;
+  private activeRuneAltarActor: any = null;
   public isCampfireMode: boolean = false;
   public cookingParty?: Player[];
   public scene?: any;
@@ -602,6 +618,40 @@ export class HUD {
     this.puzzlePromptCloseEl = document.getElementById('puzzle-prompt-close');
     if (this.puzzlePromptCloseEl) {
       this.puzzlePromptCloseEl.onclick = () => this.closePuzzleActionPrompt();
+    }
+    this.tilePuzzleModalEl = document.getElementById('tile-puzzle-modal');
+    this.tilePuzzleGridEl = document.getElementById('tile-puzzle-grid');
+    this.tilePuzzleMovesEl = document.getElementById('tile-puzzle-moves');
+    this.tilePuzzlePicNameEl = document.getElementById('tile-puzzle-picture-name');
+    this.tilePuzzleCloseBtn = document.getElementById('tile-puzzle-close-btn');
+    if (this.tilePuzzleCloseBtn) {
+      this.tilePuzzleCloseBtn.onclick = () => this.closeTilePuzzleModal();
+    }
+    this.runeAltarModalEl = document.getElementById('rune-altar-modal');
+    this.runeAltarNotesEl = document.getElementById('rune-altar-notes');
+    this.runeAltarLockoutEl = document.getElementById('rune-altar-lockout');
+    this.runeAltarEntryEl = document.getElementById('rune-altar-entry');
+    this.runeAltarGlyphsEl = document.getElementById('rune-altar-glyphs');
+    this.runeAltarClearBtn = document.getElementById('rune-altar-clear-btn');
+    this.runeAltarSubmitBtn = document.getElementById('rune-altar-submit-btn');
+    this.runeAltarCloseBtn = document.getElementById('rune-altar-close-btn');
+    if (this.runeAltarCloseBtn) {
+      this.runeAltarCloseBtn.onclick = () => this.closeRuneAltarModal();
+    }
+    if (this.runeAltarClearBtn) {
+      this.runeAltarClearBtn.onclick = () => {
+        this.runeAltarCurrentEntry = [];
+        this.renderRuneAltarEntry();
+      };
+    }
+    if (this.runeAltarSubmitBtn) {
+      this.runeAltarSubmitBtn.onclick = () => {
+        if (!this.activeRuneAltarFeature || !this.activeRuneAltarActor) return;
+        const sc = this.scene || (window as any).game?.scene?.getScene('MainScene');
+        if (sc && typeof sc.submitRuneAltarEntry === 'function') {
+          sc.submitRuneAltarEntry(this.activeRuneAltarFeature, this.activeRuneAltarActor, [...this.runeAltarCurrentEntry]);
+        }
+      };
     }
 
     // Milestone 8: Taming HUD Button & Animal Pen Modal
@@ -2395,6 +2445,8 @@ export class HUD {
           }
         } else if (e.key === 'Escape') {
           active.closePuzzleActionPrompt();
+          active.closeTilePuzzleModal();
+          active.closeRuneAltarModal();
           active.triggerGatheringModeToggle(false);
           if (active.isAnnouncementShowing()) {
             active.dismissCurrentAnnouncement();
@@ -2566,6 +2618,14 @@ export class HUD {
       this.puzzlePromptActionsEl.appendChild(btn);
     }
 
+    // Item 0: Anchor above #party-portraits-hud so it never overlaps #puzzle-context-btn at <=1366px
+    const portraitsHud = document.getElementById('party-portraits-hud');
+    if (portraitsHud && typeof portraitsHud.getBoundingClientRect === 'function' && typeof window !== 'undefined') {
+      const rect = portraitsHud.getBoundingClientRect();
+      if (rect && rect.top > 0) {
+        this.puzzlePromptEl.style.bottom = `${Math.max(12, Math.round(window.innerHeight - rect.top + 8))}px`;
+      }
+    }
     this.puzzlePromptEl.style.display = 'block';
   }
 
@@ -2573,6 +2633,148 @@ export class HUD {
     this.activePuzzlePromptFeatureId = null;
     if (this.puzzlePromptEl) {
       this.puzzlePromptEl.style.display = 'none';
+    }
+  }
+
+  public isPuzzleModalOpen(): boolean {
+    const tpOpen = Boolean(this.tilePuzzleModalEl && this.tilePuzzleModalEl.style.display !== 'none' && this.tilePuzzleModalEl.style.display !== '');
+    const raOpen = Boolean(this.runeAltarModalEl && this.runeAltarModalEl.style.display !== 'none' && this.runeAltarModalEl.style.display !== '');
+    return tpOpen || raOpen;
+  }
+
+  public openTilePuzzleModal(feature: any, actor: any, picture: { name: string; slices: string[] }): void {
+    if (!this.tilePuzzleModalEl || !this.tilePuzzleGridEl) return;
+    if (this.tilePuzzlePicNameEl) this.tilePuzzlePicNameEl.textContent = picture.name;
+    this.renderTilePuzzleGrid(feature, actor, picture);
+    this.tilePuzzleModalEl.classList.add('active');
+    this.tilePuzzleModalEl.style.display = 'flex';
+  }
+
+  public renderTilePuzzleGrid(feature: any, actor: any, picture: { name: string; slices: string[] }): void {
+    if (!this.tilePuzzleGridEl) return;
+    if (this.tilePuzzleMovesEl) {
+      this.tilePuzzleMovesEl.textContent = `Moves: ${feature.data?.moves ?? 0} (Par: ${feature.data?.par ?? 0})`;
+    }
+    this.tilePuzzleGridEl.innerHTML = '';
+    const rotations: number[] = feature.data?.rotations || new Array(9).fill(0);
+    for (let i = 0; i < 9; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.tileIndex = String(i);
+      btn.dataset.rotation = String(rotations[i]);
+      btn.style.width = '88px';
+      btn.style.height = '88px';
+      btn.style.padding = '0';
+      btn.style.border = '1px solid #475569';
+      btn.style.borderRadius = '4px';
+      btn.style.overflow = 'hidden';
+      btn.style.cursor = 'pointer';
+      btn.style.background = '#1e293b';
+      btn.style.transform = `rotate(${rotations[i] * 90}deg)`;
+      const sliceUrl = picture.slices[i];
+      if (sliceUrl) {
+        const img = document.createElement('img');
+        img.src = sliceUrl;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.display = 'block';
+        img.style.pointerEvents = 'none';
+        btn.appendChild(img);
+      } else {
+        btn.textContent = `${i + 1} (${rotations[i] * 90}°)`;
+        btn.style.color = '#e2e8f0';
+      }
+      const sc = this.scene || (window as any).game?.scene?.getScene('MainScene');
+      btn.onclick = (e: MouseEvent) => {
+        e?.stopPropagation?.();
+        sc?.rotateTilePuzzlePiece?.(feature, actor, i, 1);
+      };
+      btn.oncontextmenu = (e: MouseEvent) => {
+        e?.preventDefault?.();
+        e?.stopPropagation?.();
+        sc?.rotateTilePuzzlePiece?.(feature, actor, i, -1);
+      };
+      this.tilePuzzleGridEl.appendChild(btn);
+    }
+  }
+
+  public closeTilePuzzleModal(): void {
+    if (this.tilePuzzleModalEl) {
+      this.tilePuzzleModalEl.classList.remove('active');
+      this.tilePuzzleModalEl.style.display = 'none';
+    }
+  }
+
+  public openRuneAltarModal(feature: any, actor: any, sceneNowMs: number): void {
+    if (!this.runeAltarModalEl || !this.runeAltarGlyphsEl) return;
+    this.activeRuneAltarFeature = feature;
+    this.activeRuneAltarActor = actor;
+    this.runeAltarCurrentEntry = [];
+    this.renderRuneAltarEntry();
+
+    if (this.runeAltarNotesEl) {
+      this.runeAltarNotesEl.textContent = feature.data?.notesRead
+        ? `Notes: ${(feature.data.sequence || []).join(' ')}`
+        : "You haven't found the inscription.";
+    }
+
+    this.updateRuneAltarLockoutDisplay(feature, sceneNowMs);
+
+    const glyphs = ['☀', '☾', '🔥', '🌊', '🍃', '⚡'];
+    this.runeAltarGlyphsEl.innerHTML = '';
+    for (const g of glyphs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.glyph = g;
+      btn.textContent = g;
+      btn.className = 'gathering-mode-btn camp-hud-btn';
+      btn.style.fontSize = '20px';
+      btn.style.padding = '8px';
+      btn.style.background = '#1e293b';
+      btn.style.borderColor = '#475569';
+      btn.onclick = (e: MouseEvent) => {
+        e?.stopPropagation?.();
+        const maxLen = (feature.data?.sequence || []).length || 5;
+        if (this.runeAltarCurrentEntry.length < maxLen) {
+          this.runeAltarCurrentEntry.push(g);
+          this.renderRuneAltarEntry();
+        }
+      };
+      this.runeAltarGlyphsEl.appendChild(btn);
+    }
+
+    this.runeAltarModalEl.classList.add('active');
+    this.runeAltarModalEl.style.display = 'flex';
+  }
+
+  private renderRuneAltarEntry(): void {
+    if (this.runeAltarEntryEl) {
+      this.runeAltarEntryEl.textContent = this.runeAltarCurrentEntry.length > 0
+        ? this.runeAltarCurrentEntry.join(' ')
+        : '—';
+    }
+  }
+
+  public updateRuneAltarLockoutDisplay(feature: any, sceneNowMs: number): void {
+    if (!this.runeAltarLockoutEl) return;
+    const until = feature?.data?.lockoutUntilMs ?? 0;
+    const remMs = Math.max(0, until - sceneNowMs);
+    if (remMs > 0) {
+      this.runeAltarLockoutEl.style.display = 'block';
+      this.runeAltarLockoutEl.textContent = `⏳ Altar locked for ${Math.ceil(remMs / 1000)}s`;
+      if (this.runeAltarSubmitBtn) (this.runeAltarSubmitBtn as HTMLButtonElement).disabled = true;
+    } else {
+      this.runeAltarLockoutEl.style.display = 'none';
+      if (this.runeAltarSubmitBtn) (this.runeAltarSubmitBtn as HTMLButtonElement).disabled = false;
+    }
+  }
+
+  public closeRuneAltarModal(): void {
+    this.activeRuneAltarFeature = null;
+    this.activeRuneAltarActor = null;
+    if (this.runeAltarModalEl) {
+      this.runeAltarModalEl.classList.remove('active');
+      this.runeAltarModalEl.style.display = 'none';
     }
   }
 

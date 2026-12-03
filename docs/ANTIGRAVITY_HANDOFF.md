@@ -1889,6 +1889,8 @@ The following three intentional behavioural changes were reviewed and accepted b
 | `CombatSystem.ts` L2347 `member.takeDamage(reflectDamage)` | Frost Thorns reflect | Exempt |
 | `Entity.ts` L650 `this.takeDamage(damage)` | Frostbite DoT tick (3 dmg / 1.5s) / generic DoT tick | Exempt |
 | `MainScene.ts` `actor.takeDamage(dmg, 'Chest Trap')` | Blade chest trap (15% max HP) | Exempt (no armor mitigation, no Fortune's Shield) |
+
+> **RNG Note (Checklist 11):** Puzzle Luck procs (on secret doors, locked chests, trap disarms, and puzzle loot) intentionally use `puzzleInteractionRng` (seeded `floorSeed * 61 + 4133` via `createPassiveRng`) rather than `Math.random` so puzzle runs remain deterministic. Do not replace with `Math.random`.
 | `SkillSystem.ts` L793 `caster.hp -= cost` | Skill `hpCost` (self) | Exempt |
 | `CombatSystem.ts` L1246 `onHitStatuses` | Enemy on-hit status proc site (triggered when `actualDamage > 0`) | Status roll via `statusRng` |
 | `CombatSystem.ts` L1374, L1796, L2340 | Party hitting enemies | n/a |

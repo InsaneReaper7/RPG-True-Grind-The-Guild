@@ -154,6 +154,13 @@ export class MainScene extends Phaser.Scene {
   private puzzleTrapMarkers: Map<string, Phaser.GameObjects.Text> = new Map();
   private trapRolledMembers: Map<string, Set<string>> = new Map();
   private closedVaultIds: Set<string> = new Set();
+  private activePuzzleModalActor: Player | null = null;
+  private activeCrackedWallChannel: {
+    feature: HiddenFeature;
+    actor: Player;
+    elapsedMs: number;
+    durationMs: number;
+  } | null = null;
   public cacheDetectionRng: () => number = Math.random;
   public cookingLootRng?: () => number;
   private cacheDetectionAccumulatorMs: number = 0;
@@ -290,7 +297,11 @@ export class MainScene extends Phaser.Scene {
     this.puzzleTrapMarkers.clear();
     this.trapRolledMembers.clear();
     this.closedVaultIds.clear();
+    this.activePuzzleModalActor = null;
+    this.activeCrackedWallChannel = null;
     this.hud?.closePuzzleActionPrompt?.();
+    this.hud?.closeTilePuzzleModal?.();
+    this.hud?.closeRuneAltarModal?.();
   }
 
   public resetFloorState(): void {
@@ -2801,6 +2812,7 @@ export class MainScene extends Phaser.Scene {
     // Stepping on hidden cache/feature check (immediate reveal on step)
     this.checkCacheStepping();
     this.checkRevealedChestTrapPerception();
+    this.updatePartBPuzzles(delta);
 
     // Periodic 1000ms hidden cache detection loop (Chebyshev radius 3-4 tiles)
     this.cacheDetectionAccumulatorMs += delta;
@@ -3153,7 +3165,11 @@ export class MainScene extends Phaser.Scene {
       cache: 'Hidden Cache',
       secret_door: 'Secret Door',
       lever: 'Hidden Lever',
-      locked_chest: 'Locked Chest'
+      locked_chest: 'Locked Chest',
+      tile_puzzle: 'Nine-Tile Puzzle',
+      rune_altar: 'Rune Altar',
+      inscription: 'Ancient Inscription',
+      cracked_wall: 'Cracked Wall'
     };
     const label = kindLabels[feature.kind] || 'Hidden Feature';
     this.hud?.showToast(`👁️ ${revealer.entityName} spotted a ${label}!`, 'info');
@@ -3234,6 +3250,25 @@ export class MainScene extends Phaser.Scene {
         this.puzzleFeatureSprites.set(feature.id, [sp]);
       }
       this.checkChestTrapPerceptionForFeature(feature);
+    } else if (feature.kind === 'tile_puzzle' || feature.kind === 'rune_altar' || feature.kind === 'inscription' || feature.kind === 'cracked_wall') {
+      if (this.add?.sprite) {
+        let tex: string = feature.kind === 'inscription' ? 'rune-inscription' : feature.kind.replace('_', '-');
+        if (feature.kind === 'tile_puzzle' && feature.data?.solved) tex = 'tile-puzzle-solved';
+        if (feature.kind === 'rune_altar') {
+          if (feature.data?.solved) tex = 'rune-altar-spent';
+          else if (feature.data?.broken) tex = 'rune-altar-broken';
+        }
+        const sp = this.add.sprite(
+          feature.x * this.tileSize + this.tileSize / 2,
+          feature.y * this.tileSize + this.tileSize / 2,
+          tex
+        ).setDepth(15).setInteractive({ useHandCursor: true });
+        sp.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev?: Phaser.Types.Input.EventData) => {
+          ev?.stopPropagation?.();
+          this.openFeatureActionPrompt(feature);
+        });
+        this.puzzleFeatureSprites.set(feature.id, [sp]);
+      }
     }
   }
 
@@ -3263,6 +3298,9 @@ export class MainScene extends Phaser.Scene {
       if (f.kind === 'secret_door' && f.data?.opened) continue;
       if (f.kind === 'lever' && f.data?.pulled) continue;
       if (f.kind === 'locked_chest' && (f.data?.opened || f.data?.jammed)) continue;
+      if (f.kind === 'tile_puzzle' && f.data?.solved) continue;
+      if (f.kind === 'rune_altar' && (f.data?.solved || f.data?.broken)) continue;
+      if (f.kind === 'cracked_wall' && f.data?.broken) continue;
       if (f.kind === 'cache') continue;
       if (this.getChebyshevDistToFeature(resolved, f) <= 1) {
         return f;
@@ -3273,7 +3311,7 @@ export class MainScene extends Phaser.Scene {
 
   public getPuzzleContextInfo(): {
     feature: HiddenFeature;
-    actionType: 'pick_door' | 'pull_lever' | 'disarm_trap' | 'pick_chest';
+    actionType: 'pick_door' | 'pull_lever' | 'disarm_trap' | 'pick_chest' | 'tile_puzzle' | 'rune_altar' | 'inscription' | 'cracked_wall';
     buttonLabel: string;
     disabled: boolean;
     disabledReason?: string;
@@ -3283,6 +3321,19 @@ export class MainScene extends Phaser.Scene {
     const feature = this.getActionableNearbyFeature(actor);
     if (!feature) return null;
     const picks = actor.getItemCount('lockpick');
+
+    if (feature.kind === 'tile_puzzle') {
+      return { feature, actionType: 'tile_puzzle', buttonLabel: '🧩 Solve Puzzle [5]', disabled: false };
+    }
+    if (feature.kind === 'rune_altar') {
+      return { feature, actionType: 'rune_altar', buttonLabel: '🔮 Use Rune Altar [5]', disabled: false };
+    }
+    if (feature.kind === 'inscription') {
+      return { feature, actionType: 'inscription', buttonLabel: '📜 Read Inscription [5]', disabled: false };
+    }
+    if (feature.kind === 'cracked_wall') {
+      return { feature, actionType: 'cracked_wall', buttonLabel: '⛏ Break Wall [5]', disabled: false };
+    }
 
     if (feature.kind === 'lever') {
       return {
@@ -3329,6 +3380,14 @@ export class MainScene extends Phaser.Scene {
       this.pickSecretDoor(info.feature, actor);
     } else if (info.actionType === 'pick_chest') {
       this.pickLockedChest(info.feature, actor);
+    } else if (info.actionType === 'tile_puzzle') {
+      this.openTilePuzzle(info.feature, actor);
+    } else if (info.actionType === 'rune_altar') {
+      this.openRuneAltar(info.feature, actor);
+    } else if (info.actionType === 'inscription') {
+      this.readInscription(info.feature, actor);
+    } else if (info.actionType === 'cracked_wall') {
+      this.startCrackedWallChannel(info.feature, actor);
     }
   }
 
@@ -3407,7 +3466,409 @@ export class MainScene extends Phaser.Scene {
         subtitle: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : `Actor: ${actor.entityName}`,
         actions
       });
+    } else if (feature.kind === 'tile_puzzle') {
+      if (feature.data?.solved) return;
+      actions.push({
+        id: 'solve_tile_puzzle',
+        label: '🧩 Solve Puzzle',
+        onClick: () => {
+          this.hud?.closePuzzleActionPrompt();
+          this.openTilePuzzle(feature, actor);
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: '🧩 Nine-Tile Stone Tablet',
+        subtitle: `Actor: ${actor.entityName}`,
+        actions
+      });
+    } else if (feature.kind === 'inscription') {
+      actions.push({
+        id: 'read_inscription',
+        label: '📜 Read Inscription',
+        onClick: () => {
+          this.readInscription(feature, actor);
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: '📜 Ancient Inscription',
+        subtitle: feature.data?.read
+          ? `Sequence: ${(feature.data.sequence || []).join(' ')}`
+          : `Actor: ${actor.entityName}`,
+        actions
+      });
+    } else if (feature.kind === 'rune_altar') {
+      if (feature.data?.solved || feature.data?.broken) return;
+      actions.push({
+        id: 'use_rune_altar',
+        label: '🔮 Use Rune Altar',
+        onClick: () => {
+          this.hud?.closePuzzleActionPrompt();
+          this.openRuneAltar(feature, actor);
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: '🔮 Ancient Rune Altar',
+        subtitle: `Actor: ${actor.entityName}`,
+        actions
+      });
+    } else if (feature.kind === 'cracked_wall') {
+      if (feature.data?.broken) return;
+      actions.push({
+        id: 'break_wall',
+        label: '⛏ Break Wall',
+        onClick: () => {
+          this.hud?.closePuzzleActionPrompt();
+          this.startCrackedWallChannel(feature, actor);
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: '⛏ Cracked Wall',
+        subtitle: `Actor: ${actor.entityName}`,
+        actions
+      });
     }
+  }
+
+  public updatePartBPuzzles(delta: number): void {
+    const inCombat = Boolean(this.combatSystem?.isInCombat?.());
+
+    // Change 2: Close open puzzle modal if combat starts
+    if (inCombat && this.hud?.isPuzzleModalOpen?.()) {
+      this.hud.closeTilePuzzleModal();
+      this.hud.closeRuneAltarModal();
+      this.activePuzzleModalActor = null;
+      this.hud.showToast('⚔️ Combat started — puzzle closed!', 'warn');
+    }
+
+    // Update Rune Altar lockout countdown if modal is open
+    const activeAltar = (this.hud as any)?.activeRuneAltarFeature;
+    if (activeAltar && this.hud?.isPuzzleModalOpen?.()) {
+      this.hud.updateRuneAltarLockoutDisplay(activeAltar, this.time?.now ?? 0);
+    }
+
+    // Update Cracked Wall Mining channel
+    if (this.activeCrackedWallChannel) {
+      if (inCombat) {
+        this.activeCrackedWallChannel = null;
+        this.hud?.showToast('⛏ Mining interrupted by combat!', 'warn');
+        return;
+      }
+      this.activeCrackedWallChannel.elapsedMs += delta;
+      if (this.activeCrackedWallChannel.elapsedMs >= this.activeCrackedWallChannel.durationMs) {
+        this.completeCrackedWallChannel();
+      }
+    }
+  }
+
+  public onPartyMemberDamagedForPuzzles(victim: Entity): void {
+    // Change 2: Only close modal if THE ACTOR takes damage (other members keep modal open)
+    if (this.activePuzzleModalActor && victim === this.activePuzzleModalActor && this.hud?.isPuzzleModalOpen?.()) {
+      this.hud.closeTilePuzzleModal();
+      this.hud.closeRuneAltarModal();
+      this.activePuzzleModalActor = null;
+      this.hud.showToast('💥 Interrupted by damage!', 'warn');
+    }
+    if (this.activeCrackedWallChannel && victim === this.activeCrackedWallChannel.actor) {
+      this.activeCrackedWallChannel = null;
+      this.hud?.showToast('⛏ Mining interrupted by damage!', 'warn');
+    }
+  }
+
+  private dispensePuzzleLoot(actor: Player, lootRolls: number, label: string): void {
+    const lockSys = LockpickingSystem.getInstance();
+    const rewards = [];
+    for (let i = 0; i < lootRolls; i++) {
+      rewards.push(...lockSys.rollLockedBoxLoot(this.puzzleInteractionRng));
+    }
+
+    // Treasure Sense extra roll
+    const thUnlocked = actor.progression.isClassUnlocked?.('treasure_hunter');
+    const thLevel = thUnlocked ? (actor.progression.getClassLevel?.('treasure_hunter') ?? 0) : 0;
+    const thPerk = CraftingSystem.getTreasureHunterPerkPercent(thLevel);
+    if (thUnlocked && thPerk > 0 && this.puzzleInteractionRng() < thPerk / 100) {
+      rewards.push(...lockSys.rollLockedBoxLoot(this.puzzleInteractionRng));
+    }
+
+    const gs = GameState.getInstance();
+    const dl = DataLoader.getInstance();
+    const rs = ResearchSystem.getInstance();
+    for (const r of rewards) {
+      if (r.type === 'research_points') {
+        gs.addResearchPoints(r.count);
+      } else if (r.type === 'item' && r.id.startsWith('book_')) {
+        const bookDef = dl.getSkillBook(r.id);
+        if (bookDef) rs.consumeSkillBook(bookDef, actor);
+        else actor.addItem(r.id, r.count);
+      } else {
+        actor.addItem(r.id, r.count);
+      }
+    }
+
+    const summary = rewards.map(r => `${r.name} x${r.count}`).join(', ');
+    EventLog.getInstance().add('item', `${actor.entityName} received ${label} rewards: ${summary}`, {
+      rewardCount: rewards.length
+    });
+  }
+
+  public openTilePuzzle(feature: HiddenFeature, actor: Player): void {
+    if (feature.data?.solved) return;
+    if (this.combatSystem?.isInCombat?.()) {
+      this.hud?.showToast('Cannot open puzzle during combat!', 'warn');
+      return;
+    }
+    this.activePuzzleModalActor = actor;
+    const pics = TextureGenerator.generateNineTilePictures();
+    const pic = pics[feature.data?.pictureId || 'guild_crest'] || pics['guild_crest'];
+    this.hud?.openTilePuzzleModal(feature, actor, pic);
+  }
+
+  public rotateTilePuzzlePiece(feature: HiddenFeature, actor: Player, index: number, deltaQuarterTurns: number): void {
+    if (!feature.data || feature.data.solved) return;
+    const rotations: number[] = feature.data.rotations;
+    if (!rotations || index < 0 || index >= 9) return;
+    rotations[index] = (rotations[index] + deltaQuarterTurns + 4) % 4;
+    feature.data.moves = (feature.data.moves ?? 0) + 1;
+
+    const pics = TextureGenerator.generateNineTilePictures();
+    const pic = pics[feature.data.pictureId || 'guild_crest'] || pics['guild_crest'];
+    this.hud?.renderTilePuzzleGrid(feature, actor, pic);
+
+    if (rotations.every(r => r === 0)) {
+      feature.data.solved = true;
+      this.activePuzzleModalActor = null;
+      this.hud?.closeTilePuzzleModal();
+
+      const sprites = this.puzzleFeatureSprites.get(feature.id);
+      if (sprites && sprites[0] && typeof sprites[0].setTexture === 'function') {
+        sprites[0].setTexture('tile-puzzle-solved');
+      }
+
+      const cfg = DataLoader.getInstance().getPuzzleConfig();
+      actor.progression.addProficiencyExp('lockpicking', cfg.tilePuzzle.solveExp);
+      const atOrUnderPar = (feature.data.moves ?? 0) <= (feature.data.par ?? 0);
+      const rolls = cfg.tilePuzzle.lootRolls + (atOrUnderPar ? cfg.tilePuzzle.parBonusLootRolls : 0);
+      this.dispensePuzzleLoot(actor, rolls, 'Nine-Tile Puzzle');
+
+      this.hud?.showToast(`🧩 Puzzle solved in ${feature.data.moves} moves! (+${cfg.tilePuzzle.solveExp} Lockpicking EXP)`, 'success');
+      EventLog.getInstance().add('progression', `${actor.entityName} solved Nine-Tile Puzzle in ${feature.data.moves} moves (par ${feature.data.par}) (+${cfg.tilePuzzle.solveExp} Lockpicking EXP)`, {
+        featureId: feature.id,
+        moves: feature.data.moves,
+        par: feature.data.par,
+        parBonus: atOrUnderPar
+      });
+    }
+  }
+
+  public readInscription(feature: HiddenFeature, actor: Player): void {
+    const seq: string[] = feature.data?.sequence || [];
+    const seqStr = seq.join(' ');
+    const targetAltarId = feature.data?.targetAltarId;
+    const altar = this.revealedFeatures.find(f => f.id === targetAltarId)
+      || this.undiscoveredFeatures.find(f => f.id === targetAltarId);
+    if (altar) {
+      altar.data = altar.data || {};
+      altar.data.notesRead = true;
+    }
+    if (!feature.data?.read) {
+      feature.data = feature.data || {};
+      feature.data.read = true;
+      const cfg = DataLoader.getInstance().getPuzzleConfig();
+      actor.progression.addProficiencyExp('lockpicking', cfg.runeAltar.readExp);
+    }
+    this.hud?.showToast(`📜 The inscription reads: ${seqStr}`, 'info');
+    EventLog.getInstance().add('room', `📜 The inscription reads: ${seqStr}`, {
+      featureId: feature.id,
+      sequence: seq
+    });
+    this.openFeatureActionPrompt(feature);
+  }
+
+  public openRuneAltar(feature: HiddenFeature, actor: Player): void {
+    if (feature.data?.solved || feature.data?.broken) return;
+    if (this.combatSystem?.isInCombat?.()) {
+      this.hud?.showToast('Cannot use Rune Altar during combat!', 'warn');
+      return;
+    }
+    this.activePuzzleModalActor = actor;
+    this.hud?.openRuneAltarModal(feature, actor, this.time?.now ?? 0);
+  }
+
+  public submitRuneAltarEntry(feature: HiddenFeature, actor: Player, entry: string[]): void {
+    if (!feature.data || feature.data.solved || feature.data.broken) return;
+    const now = this.time?.now ?? 0;
+    if (now < (feature.data.lockoutUntilMs ?? 0)) {
+      this.hud?.updateRuneAltarLockoutDisplay(feature, now);
+      return;
+    }
+
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    const seq: string[] = feature.data.sequence || [];
+    const matches = entry.length === seq.length && entry.every((g, i) => g === seq[i]);
+
+    if (matches) {
+      feature.data.solved = true;
+      this.activePuzzleModalActor = null;
+      this.hud?.closeRuneAltarModal();
+
+      const sprites = this.puzzleFeatureSprites.get(feature.id);
+      if (sprites && sprites[0] && typeof sprites[0].setTexture === 'function') {
+        sprites[0].setTexture('rune-altar-spent');
+      }
+
+      actor.progression.addProficiencyExp('lockpicking', cfg.runeAltar.solveExp);
+      this.dispensePuzzleLoot(actor, cfg.runeAltar.lootRolls, 'Rune Altar');
+
+      const blessingDef = DataLoader.getInstance().getStatusEffect(cfg.runeAltar.blessingStatusId);
+      if (blessingDef) {
+        for (const m of this.party) {
+          if (m.state !== 'dead' && m.state !== 'downed') {
+            m.applyStatusEffect(blessingDef);
+          }
+        }
+        const companions = (this as any).beastCompanions || [];
+        for (const c of companions) {
+          if (c.state !== 'dead' && c.state !== 'downed') {
+            c.applyStatusEffect(blessingDef);
+          }
+        }
+      }
+
+      this.hud?.showToast(`🔮 Rune Altar activated! Party blessed (+${cfg.runeAltar.solveExp} Lockpicking EXP)`, 'success');
+      EventLog.getInstance().add('progression', `${actor.entityName} solved Rune Altar (+${cfg.runeAltar.solveExp} Lockpicking EXP)`, {
+        featureId: feature.id
+      });
+    } else {
+      const curseDef = DataLoader.getInstance().getStatusEffect('curse');
+      if (curseDef) {
+        actor.applyStatusEffect(curseDef);
+      }
+      actor.progression.addProficiencyExp('lockpicking', cfg.lockpickExp.fail);
+      feature.data.wrongCount = (feature.data.wrongCount ?? 0) + 1;
+
+      if (feature.data.wrongCount >= cfg.runeAltar.maxWrong) {
+        feature.data.broken = true;
+        this.activePuzzleModalActor = null;
+        this.hud?.closeRuneAltarModal();
+        const sprites = this.puzzleFeatureSprites.get(feature.id);
+        if (sprites && sprites[0] && typeof sprites[0].setTexture === 'function') {
+          sprites[0].setTexture('rune-altar-broken');
+        }
+        this.hud?.showToast('💥 The Rune Altar shattered!', 'error');
+        EventLog.getInstance().add('room', `${actor.entityName} shattered the Rune Altar after ${feature.data.wrongCount} wrong entries`, {
+          featureId: feature.id
+        });
+      } else {
+        feature.data.lockoutUntilMs = now + cfg.runeAltar.lockoutMs;
+        this.hud?.updateRuneAltarLockoutDisplay(feature, now);
+        this.hud?.showToast(`☠️ Wrong rune sequence! Cursed & locked for ${Math.round(cfg.runeAltar.lockoutMs / 1000)}s.`, 'warn');
+        EventLog.getInstance().add('room', `${actor.entityName} failed Rune Altar (${feature.data.wrongCount}/${cfg.runeAltar.maxWrong})`, {
+          featureId: feature.id
+        });
+      }
+    }
+  }
+
+  public startCrackedWallChannel(feature: HiddenFeature, actor: Player): void {
+    if (feature.data?.broken) return;
+    if (this.combatSystem?.isInCombat?.()) {
+      this.hud?.showToast('Cannot mine wall during combat!', 'warn');
+      return;
+    }
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    this.activeCrackedWallChannel = {
+      feature,
+      actor,
+      elapsedMs: 0,
+      durationMs: cfg.crackedWall.channelMs
+    };
+    this.hud?.showToast(`⛏ ${actor.entityName} begins mining the cracked wall...`, 'info');
+  }
+
+  public completeCrackedWallChannel(): void {
+    const ch = this.activeCrackedWallChannel;
+    if (!ch) return;
+    this.activeCrackedWallChannel = null;
+    const { feature, actor } = ch;
+    if (feature.data?.broken) return;
+    feature.data = feature.data || {};
+    feature.data.broken = true;
+
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    actor.progression.addProficiencyExp('mining', cfg.crackedWall.miningExp);
+
+    const tunnelTiles: GridPos[] = feature.data.tunnelTiles || [];
+    const alcoveTiles: GridPos[] = feature.data.alcoveTiles || [];
+    for (const t of [...tunnelTiles, ...alcoveTiles]) {
+      if (this.gridMatrix?.[t.y]) {
+        this.gridMatrix[t.y][t.x] = 0;
+      }
+      this.tilemap?.putTileAt?.(0, t.x, t.y, false, 0);
+    }
+    this.pathfinder?.updateGrid(this.gridMatrix);
+
+    const sprites = this.puzzleFeatureSprites.get(feature.id);
+    if (sprites) {
+      for (const s of sprites) s?.destroy?.();
+      this.puzzleFeatureSprites.delete(feature.id);
+    }
+
+    // Spawn 2 mining nodes and 1 revealed locked chest in the alcove
+    const availableAlcove = [...alcoveTiles];
+    const rockTypes = ['mining_rock', 'stone_outcrop'];
+    const nodeCount = Math.min(cfg.crackedWall.alcoveNodeCount, availableAlcove.length);
+    for (let i = 0; i < nodeCount; i++) {
+      const idx = Math.floor(this.puzzleInteractionRng() * availableAlcove.length);
+      const pos = availableAlcove.splice(idx, 1)[0];
+      const rockId = rockTypes[Math.floor(this.puzzleInteractionRng() * rockTypes.length)];
+      this.spawnGatheringNode(pos.x, pos.y, rockId);
+    }
+
+    if (availableAlcove.length > 0) {
+      const idx = Math.floor(this.puzzleInteractionRng() * availableAlcove.length);
+      const cPos = availableAlcove.splice(idx, 1)[0];
+      const chestFeature: HiddenFeature = {
+        id: `${feature.id}_chest`,
+        kind: 'locked_chest',
+        x: cPos.x,
+        y: cPos.y,
+        roomIndex: feature.roomIndex,
+        stepReveal: true,
+        data: {
+          tier: feature.data.chestTier || 'simple',
+          trapped: Boolean(feature.data.chestTrapped),
+          trapType: feature.data.chestTrapType || null,
+          trapSpotted: false,
+          trapDisarmed: false,
+          trapTriggered: false,
+          opened: false,
+          jammed: false,
+          isVaultChest: false
+        }
+      };
+      this.revealedFeatures.push(chestFeature);
+      if (this.add?.sprite) {
+        const sp = this.add.sprite(
+          cPos.x * this.tileSize + this.tileSize / 2,
+          cPos.y * this.tileSize + this.tileSize / 2,
+          'locked-chest'
+        ).setDepth(15).setInteractive({ useHandCursor: true });
+        sp.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev?: Phaser.Types.Input.EventData) => {
+          ev?.stopPropagation?.();
+          this.openFeatureActionPrompt(chestFeature);
+        });
+        this.puzzleFeatureSprites.set(chestFeature.id, [sp]);
+      }
+      this.checkChestTrapPerceptionForFeature(chestFeature);
+    }
+
+    this.hud?.showToast(`⛏ Collapsed passage cleared! (+${cfg.crackedWall.miningExp} Mining EXP)`, 'success');
+    EventLog.getInstance().add('progression', `${actor.entityName} broke Cracked Wall (+${cfg.crackedWall.miningExp} Mining EXP)`, {
+      featureId: feature.id
+    });
   }
 
   public openVaultDoors(vaultFeatureId: string): void {

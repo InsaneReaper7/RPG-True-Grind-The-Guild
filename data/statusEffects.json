@@ -386,6 +386,16 @@
       "isHarmful": false
     },
     {
+      "id": "rune_blessing",
+      "name": "Rune Blessing",
+      "durationMs": 300000,
+      "tickIntervalMs": 1000,
+      "damagePerTick": 0,
+      "bonusDamagePercent": 0.10,
+      "color": "#a78bfa",
+      "isHarmful": false
+    },
+    {
       "id": "forge_guard",
       "name": "Forge Guard",
       "durationMs": 8000,
