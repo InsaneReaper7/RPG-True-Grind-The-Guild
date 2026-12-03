@@ -7,6 +7,28 @@ import { CraftingSystem } from './CraftingSystem.ts';
 import { createPassiveRng } from '../utils/rng.ts';
 import type { LockedBoxReward, LockpickAttemptResult } from '../types/game.ts';
 
+export interface PuzzleLockpickOptions {
+  memberProgression: ProgressionSystem;
+  memberName?: string;
+  rng?: () => number;
+  luckRng?: () => number;
+  recipeDropRng?: () => number;
+  playerEntity?: any;
+  penalty?: number;
+  minSuccessRate?: number;
+  successExp?: number;
+  failExp?: number;
+  fullBreakExp?: number;
+  maxAttempts?: number;
+  breakOnThreeFails?: boolean;
+  grantLoot?: boolean;
+  lootRolls?: number;
+  actorOnlyPicks?: boolean;
+  isLockedBoxItem?: boolean;
+  targetLabel?: string;
+  onBeforeSuccessLoot?: () => void;
+}
+
 export class LockpickingSystem {
   private static instance: LockpickingSystem;
   private recipeDropRng: () => number = createPassiveRng(0x517cc1b7);
@@ -228,15 +250,73 @@ export class LockpickingSystem {
       };
     }
 
-    const availableLockpicks = (playerEntity && typeof playerEntity.getPartyCarriedItemCount === 'function')
-      ? playerEntity.getPartyCarriedItemCount('lockpick')
-      : gameState.getItemCount('lockpick');
+    return this.attemptPuzzleLockpick({
+      memberProgression,
+      memberName,
+      rng,
+      luckRng: luckRng || Math.random,
+      recipeDropRng,
+      playerEntity,
+      penalty: 0,
+      minSuccessRate: LockpickingSystem.BASE_SUCCESS_RATE,
+      successExp: LockpickingSystem.SUCCESS_EXP,
+      failExp: LockpickingSystem.FAIL_EXP,
+      fullBreakExp: LockpickingSystem.FULL_BREAK_EXP,
+      maxAttempts: 3,
+      breakOnThreeFails: true,
+      grantLoot: true,
+      lootRolls: 1,
+      actorOnlyPicks: false,
+      isLockedBoxItem: true,
+      targetLabel: 'Locked Box'
+    });
+  }
+
+  /**
+   * Shared lockpicking core for Locked Boxes, Secret Vault Doors, Locked Chests, and Trap Disarming.
+   * Applies Pickmaster, Locksmith Steady Hands, Luck Fortune Trigger, and (when grantLoot is true) Treasure Sense.
+   */
+  public attemptPuzzleLockpick(options: PuzzleLockpickOptions): LockpickAttemptResult {
+    const {
+      memberProgression,
+      memberName = 'Guild Hero',
+      rng = Math.random,
+      luckRng,
+      recipeDropRng,
+      playerEntity,
+      penalty = 0,
+      minSuccessRate = 0.05,
+      successExp = LockpickingSystem.SUCCESS_EXP,
+      failExp = LockpickingSystem.FAIL_EXP,
+      fullBreakExp = LockpickingSystem.FULL_BREAK_EXP,
+      maxAttempts = 3,
+      breakOnThreeFails = false,
+      grantLoot = false,
+      lootRolls = 1,
+      actorOnlyPicks = true,
+      isLockedBoxItem = false,
+      targetLabel = 'lock',
+      onBeforeSuccessLoot
+    } = options;
+
+    const gameState = GameState.getInstance();
+
+    const availableLockpicks = actorOnlyPicks
+      ? (playerEntity && typeof playerEntity.getItemCount === 'function'
+          ? playerEntity.getItemCount('lockpick')
+          : gameState.getItemCount('lockpick'))
+      : ((playerEntity && typeof playerEntity.getPartyCarriedItemCount === 'function')
+          ? playerEntity.getPartyCarriedItemCount('lockpick')
+          : gameState.getItemCount('lockpick'));
+
     if (availableLockpicks <= 0) {
       return {
         success: false,
         expGained: 0,
         rewards: [],
-        message: 'No Lockpicks in inventory! Craft Lockpicks at the Blacksmithing Bench.',
+        message: actorOnlyPicks
+          ? 'Craft Lockpicks at the Blacksmith'
+          : 'No Lockpicks in inventory! Craft Lockpicks at the Blacksmithing Bench.',
         memberName,
         rollsAttempted: 0,
         lockpicksConsumed: 0,
@@ -245,7 +325,23 @@ export class LockpickingSystem {
       };
     }
 
-    const lRng = luckRng || Math.random;
+    const consumeOnePick = (): void => {
+      if (actorOnlyPicks) {
+        if (playerEntity && typeof playerEntity.removeItem === 'function') {
+          playerEntity.removeItem('lockpick', 1);
+        } else {
+          gameState.consumeItem('lockpick', 1);
+        }
+      } else {
+        if (playerEntity && typeof playerEntity.consumeCarriedConsumable === 'function') {
+          playerEntity.consumeCarriedConsumable('lockpick', 1);
+        } else {
+          gameState.consumeItem('lockpick', 1);
+        }
+      }
+    };
+
+    const lRng = luckRng || rng;
     let cantBreakPick = false;
     if (memberProgression) {
       const luckDef = HiddenSkillSystem.getInstance().getSkillDef('luck');
@@ -283,7 +379,7 @@ export class LockpickingSystem {
       }
     }
 
-    const maxRolls = Math.min(3, availableLockpicks);
+    const maxRolls = Math.min(maxAttempts, availableLockpicks);
     let rollsAttempted = 0;
     let lockpicksConsumed = 0;
     let totalExpGained = 0;
@@ -298,127 +394,139 @@ export class LockpickingSystem {
 
     for (let rollIndex = 1; rollIndex <= maxRolls; rollIndex++) {
       rollsAttempted = rollIndex;
-            const currentLevel = memberProgression.getProficiencyLevel('lockpicking');
+      const currentLevel = memberProgression.getProficiencyLevel('lockpicking');
       const thUnlocked = typeof memberProgression.isClassUnlocked === 'function' && memberProgression.isClassUnlocked('treasure_hunter');
       const thLevel = thUnlocked ? (typeof memberProgression.getClassLevel === 'function' ? memberProgression.getClassLevel('treasure_hunter') : 0) : 0;
       const thPerk = CraftingSystem.getTreasureHunterPerkPercent(thLevel);
       const thCfg = DataLoader.getInstance().getLuckConfig()?.treasureHunter;
       const pickmasterDivisor = thCfg?.pickmasterDivisor ?? 2;
       const pickmasterBonus = (thPerk / pickmasterDivisor) / 100;
-      const successRate = this.calculateSuccessRate(currentLevel, pickmasterBonus);
+      const baseRate = this.calculateSuccessRate(currentLevel, pickmasterBonus);
+      const successRate = Math.max(minSuccessRate, Math.min(LockpickingSystem.MAX_SUCCESS_RATE, baseRate - penalty));
       const roll = rng();
 
       if (roll < successRate) {
-        // SUCCESS! Winning lockpick survives (is not consumed).
-        // Consume 1 Locked Box from carried bag if available, else stockpile
-        const consumedFromBag = playerEntity && typeof playerEntity.consumeCarriedConsumable === 'function'
-          ? playerEntity.consumeCarriedConsumable('locked_box', 1)
-          : false;
-        if (!consumedFromBag) {
-          gameState.consumeItem('locked_box', 1);
+        if (isLockedBoxItem) {
+          const consumedFromBag = playerEntity && typeof playerEntity.consumeCarriedConsumable === 'function'
+            ? playerEntity.consumeCarriedConsumable('locked_box', 1)
+            : false;
+          if (!consumedFromBag) {
+            gameState.consumeItem('locked_box', 1);
+          }
         }
 
-        // Award Success EXP (+35)
-        const expResult = memberProgression.addProficiencyExp('lockpicking', LockpickingSystem.SUCCESS_EXP);
-        totalExpGained += LockpickingSystem.SUCCESS_EXP;
+        const expResult = memberProgression.addProficiencyExp('lockpicking', successExp);
+        totalExpGained += successExp;
         if (expResult.leveledUp) leveledUp = true;
 
         if (memberProgression.isClassUnlocked('locksmith')) {
-          memberProgression.addClassExp('locksmith', LockpickingSystem.SUCCESS_EXP);
+          memberProgression.addClassExp('locksmith', successExp);
         }
 
         if (thUnlocked) {
           const luckCfg = DataLoader.getInstance().getLuckConfig();
           const pickExp = luckCfg.treasureHunter?.expPerSuccessfulPick ?? 35;
-          const openExp = luckCfg.treasureHunter?.expPerLockedBoxOpened ?? 25;
           memberProgression.addClassExp('treasure_hunter', pickExp);
-          memberProgression.addClassExp('treasure_hunter', openExp);
-        }
-
-        // Roll & dispense loot
-        const rewards = this.rollLockedBoxLoot(rng);
-        let treasureSenseProcced = false;
-        if (thUnlocked && thPerk > 0) {
-          if (lRng() < (thPerk / 100)) {
-            treasureSenseProcced = true;
-            const extraRewards = this.rollLockedBoxLoot(rng);
-            rewards.push(...extraRewards);
+          if (grantLoot) {
+            const openExp = luckCfg.treasureHunter?.expPerLockedBoxOpened ?? 25;
+            memberProgression.addClassExp('treasure_hunter', openExp);
           }
         }
-        const dataLoader = DataLoader.getInstance();
-        const researchSystem = ResearchSystem.getInstance();
 
-        for (const reward of rewards) {
-          if (reward.type === 'research_points') {
-            gameState.addResearchPoints(reward.count);
-          } else if (reward.type === 'resource') {
-            if (recipient) {
-              if (atOutpost) {
+        if (onBeforeSuccessLoot) {
+          onBeforeSuccessLoot();
+        }
+
+        const rewards: LockedBoxReward[] = [];
+        let treasureSenseProcced = false;
+
+        if (grantLoot) {
+          for (let lr = 0; lr < lootRolls; lr++) {
+            rewards.push(...this.rollLockedBoxLoot(rng));
+          }
+          if (thUnlocked && thPerk > 0) {
+            if (lRng() < (thPerk / 100)) {
+              treasureSenseProcced = true;
+              rewards.push(...this.rollLockedBoxLoot(rng));
+            }
+          }
+
+          const dataLoader = DataLoader.getInstance();
+          const researchSystem = ResearchSystem.getInstance();
+
+          for (const reward of rewards) {
+            if (reward.type === 'research_points') {
+              gameState.addResearchPoints(reward.count);
+            } else if (reward.type === 'resource') {
+              if (recipient) {
+                if (atOutpost) {
+                  if (reward.id === 'ore') gameState.addOre(reward.count);
+                  else if (reward.id === 'wood') gameState.addWood(reward.count);
+                  else gameState.addItem(reward.id, reward.count);
+                } else {
+                  recipient.addItem(reward.id, reward.count);
+                }
+              } else {
                 if (reward.id === 'ore') gameState.addOre(reward.count);
                 else if (reward.id === 'wood') gameState.addWood(reward.count);
                 else gameState.addItem(reward.id, reward.count);
-              } else {
-                recipient.addItem(reward.id, reward.count);
               }
-            } else {
-              if (reward.id === 'ore') gameState.addOre(reward.count);
-              else if (reward.id === 'wood') gameState.addWood(reward.count);
-              else gameState.addItem(reward.id, reward.count);
-            }
-          } else if (reward.type === 'item') {
-            if (reward.id.startsWith('book_') && playerEntity) {
-              const bookDef = dataLoader.getSkillBook(reward.id);
-              if (bookDef) {
-                researchSystem.consumeSkillBook(bookDef, playerEntity);
-              } else if (recipient) {
-                recipient.addItem(reward.id, reward.count);
-              } else {
-                gameState.addItem(reward.id, reward.count);
-              }
-            } else if (recipient) {
-              if (atOutpost && GameState.isDepositedMaterial(reward.id)) {
-                gameState.addItem(reward.id, reward.count);
-              } else {
-                recipient.addItem(reward.id, reward.count);
-              }
-            } else {
-              gameState.addItem(reward.id, reward.count);
-            }
-          }
-        }
-
-        // Milestone 7: Drop-only rarity gear recipe scrolls from Locked Boxes
-        const rarityData = dataLoader.getGearRarityData();
-        if (rarityData && rarityData.drops && rarityData.drops.lockedBox) {
-          const rRng = recipeDropRng ?? this.recipeDropRng;
-          let effectiveFloor = gameState.getDungeonFloorCount();
-          if (effectiveFloor <= 0 || atOutpost) {
-            effectiveFloor = gameState.getLastDungeonFloorVisited() || 1;
-          }
-          const region = dataLoader.getRegionForFloor(effectiveFloor);
-          const band = dataLoader.getBandForRegion(region.id);
-
-          for (const boxDrop of rarityData.drops.lockedBox) {
-            if (rRng() < boxDrop.chance) {
-              const pool = dataLoader.getGearPiecesForRarity(boxDrop.rarity, band);
-              if (pool.length > 0) {
-                const picked = pool[Math.floor(rRng() * pool.length)];
-                const scrollId = 'gear_recipe_' + picked.id;
-                if (recipient) {
-                  recipient.addItem(scrollId, 1);
+            } else if (reward.type === 'item') {
+              if (reward.id.startsWith('book_') && playerEntity) {
+                const bookDef = dataLoader.getSkillBook(reward.id);
+                if (bookDef) {
+                  researchSystem.consumeSkillBook(bookDef, playerEntity);
+                } else if (recipient) {
+                  recipient.addItem(reward.id, reward.count);
                 } else {
-                  gameState.addItem(scrollId, 1);
+                  gameState.addItem(reward.id, reward.count);
                 }
-                const rDef = dataLoader.getGearRarity(boxDrop.rarity);
-                const rName = rDef?.name || 'Uncommon';
-                const rColour = rDef?.colour || '#22c55e';
-                const dropMsg = `📜 ${rName} recipe: ${picked.name}!`;
-                if (playerEntity && typeof playerEntity.scene?.createFloatingText === 'function') {
-                  playerEntity.scene.createFloatingText(playerEntity.x, playerEntity.y - 75, dropMsg, rColour);
+              } else if (recipient) {
+                if (atOutpost && GameState.isDepositedMaterial(reward.id)) {
+                  gameState.addItem(reward.id, reward.count);
+                } else {
+                  recipient.addItem(reward.id, reward.count);
                 }
-                const hud = (playerEntity?.scene as any)?.hud || (globalThis as any).activeHUD;
-                if (hud && typeof hud.showToast === 'function') {
-                  hud.showToast(dropMsg, 'success', 3500, rColour);
+              } else {
+                gameState.addItem(reward.id, reward.count);
+              }
+            }
+          }
+
+          if (isLockedBoxItem) {
+            const rarityData = dataLoader.getGearRarityData();
+            if (rarityData && rarityData.drops && rarityData.drops.lockedBox) {
+              const rRng = recipeDropRng ?? this.recipeDropRng;
+              let effectiveFloor = gameState.getDungeonFloorCount();
+              if (effectiveFloor <= 0 || atOutpost) {
+                effectiveFloor = gameState.getLastDungeonFloorVisited() || 1;
+              }
+              const region = dataLoader.getRegionForFloor(effectiveFloor);
+              const band = dataLoader.getBandForRegion(region.id);
+
+              for (const boxDrop of rarityData.drops.lockedBox) {
+                if (rRng() < boxDrop.chance) {
+                  const pool = dataLoader.getGearPiecesForRarity(boxDrop.rarity, band);
+                  if (pool.length > 0) {
+                    const picked = pool[Math.floor(rRng() * pool.length)];
+                    const scrollId = 'gear_recipe_' + picked.id;
+                    if (recipient) {
+                      recipient.addItem(scrollId, 1);
+                    } else {
+                      gameState.addItem(scrollId, 1);
+                    }
+                    const rDef = dataLoader.getGearRarity(boxDrop.rarity);
+                    const rName = rDef?.name || 'Uncommon';
+                    const rColour = rDef?.colour || '#22c55e';
+                    const dropMsg = `📜 ${rName} recipe: ${picked.name}!`;
+                    if (playerEntity && typeof playerEntity.scene?.createFloatingText === 'function') {
+                      playerEntity.scene.createFloatingText(playerEntity.x, playerEntity.y - 75, dropMsg, rColour);
+                    }
+                    const hud = (playerEntity?.scene as any)?.hud || (globalThis as any).activeHUD;
+                    if (hud && typeof hud.showToast === 'function') {
+                      hud.showToast(dropMsg, 'success', 3500, rColour);
+                    }
+                  }
                 }
               }
             }
@@ -430,7 +538,8 @@ export class LockpickingSystem {
         const pickMsg = lockpicksConsumed > 0
           ? ` (${lockpicksConsumed} lockpick${lockpicksConsumed === 1 ? '' : 's'} broke)`
           : ' (Lockpick survived intact)';
-        const msg = `✨ Success! ${memberName} picked the lock on roll ${rollsAttempted} (+${totalExpGained} Lockpicking EXP)! Found: ${rewardSummary}.${pickMsg}`;
+        const foundPart = grantLoot && rewardSummary ? ` Found: ${rewardSummary}.` : '';
+        const msg = `✨ Success! ${memberName} picked the ${targetLabel} on roll ${rollsAttempted} (+${totalExpGained} Lockpicking EXP)!${foundPart}${pickMsg}`;
         console.log(`[Lockpicking] ${msg}`);
 
         return {
@@ -448,7 +557,6 @@ export class LockpickingSystem {
           treasureSenseProcced
         };
       } else {
-        // Failed roll: check Locksmith perk (Steady hands: perk% chance a failed roll doesn't consume the lockpick)
         const locksmithPerks = CraftingSystem.getCrafterPerks(memberProgression, 'lockpicking');
         let pickSaved = false;
         if (locksmithPerks.savePickChance > 0) {
@@ -459,43 +567,36 @@ export class LockpickingSystem {
         }
 
         if (!pickSaved && !cantBreakPick) {
-          if (playerEntity && typeof playerEntity.consumeCarriedConsumable === 'function') {
-            playerEntity.consumeCarriedConsumable('lockpick', 1);
-          } else {
-            gameState.consumeItem('lockpick', 1);
-          }
+          consumeOnePick();
           lockpicksConsumed++;
         }
 
-        // Award standard token fail EXP (+5)
-        const expResult = memberProgression.addProficiencyExp('lockpicking', LockpickingSystem.FAIL_EXP);
-        totalExpGained += LockpickingSystem.FAIL_EXP;
+        const expResult = memberProgression.addProficiencyExp('lockpicking', failExp);
+        totalExpGained += failExp;
         if (expResult.leveledUp) leveledUp = true;
       }
     }
 
-    // All committed rolls in this attempt failed
-    if (maxRolls === 3) {
-      // Full 3-strike committed attempt failed: Box breaks!
-      const consumedFromBag = playerEntity && typeof playerEntity.consumeCarriedConsumable === 'function'
-        ? playerEntity.consumeCarriedConsumable('locked_box', 1)
-        : false;
-      if (!consumedFromBag) {
-        gameState.consumeItem('locked_box', 1);
-      }
-      if (recipient) {
-        if (atOutpost) {
-          gameState.addItem('broken_lockbox', 1);
-        } else {
-          recipient.addItem('broken_lockbox', 1);
+    if (breakOnThreeFails && maxRolls === 3) {
+      if (isLockedBoxItem) {
+        const consumedFromBag = playerEntity && typeof playerEntity.consumeCarriedConsumable === 'function'
+          ? playerEntity.consumeCarriedConsumable('locked_box', 1)
+          : false;
+        if (!consumedFromBag) {
+          gameState.consumeItem('locked_box', 1);
         }
-      } else {
-        gameState.addItem('broken_lockbox', 1);
+        if (recipient) {
+          if (atOutpost) {
+            gameState.addItem('broken_lockbox', 1);
+          } else {
+            recipient.addItem('broken_lockbox', 1);
+          }
+        } else {
+          gameState.addItem('broken_lockbox', 1);
+        }
       }
 
-      // Doubled bonus for full box-break gamble: total EXP for this attempt is 30.
-      // 15 EXP (3 * 5) was already awarded during the 3 rolls, so award the remaining 15 bonus EXP to reach 30.
-      const bonusExp = LockpickingSystem.FULL_BREAK_EXP - totalExpGained;
+      const bonusExp = fullBreakExp - totalExpGained;
       if (bonusExp > 0) {
         const bonusResult = memberProgression.addProficiencyExp('lockpicking', bonusExp);
         totalExpGained += bonusExp;
@@ -503,7 +604,9 @@ export class LockpickingSystem {
       }
 
       const newLvl = memberProgression.getProficiencyLevel('lockpicking');
-      const msg = `💥 Lockpicking failed! All 3 lockpicks broke and the lock jammed. Converted to Broken Lockbox. ${memberName} gained +${totalExpGained} Lockpicking EXP (doubled gamble bonus)!`;
+      const msg = isLockedBoxItem
+        ? `💥 Lockpicking failed! All 3 lockpicks broke and the lock jammed. Converted to Broken Lockbox. ${memberName} gained +${totalExpGained} Lockpicking EXP (doubled gamble bonus)!`
+        : `💥 Lockpicking failed! All 3 lockpicks broke and the ${targetLabel} jammed! ${memberName} gained +${totalExpGained} Lockpicking EXP!`;
       console.log(`[Lockpicking] ${msg}`);
 
       return {
@@ -520,9 +623,8 @@ export class LockpickingSystem {
         boxPreserved: false
       };
     } else {
-      // Player had fewer than 3 lockpicks (1 or 2): Box remains untouched in inventory!
       const newLvl = memberProgression.getProficiencyLevel('lockpicking');
-      const msg = `⚠️ Lockpicking attempt stopped! Spent ${lockpicksConsumed} lockpick${lockpicksConsumed === 1 ? '' : 's'} without opening the box. The Locked Box remains intact. ${memberName} gained +${totalExpGained} Lockpicking EXP.`;
+      const msg = `⚠️ Lockpicking attempt stopped! Spent ${lockpicksConsumed} lockpick${lockpicksConsumed === 1 ? '' : 's'} without opening the ${targetLabel}. ${memberName} gained +${totalExpGained} Lockpicking EXP.`;
       console.log(`[Lockpicking] ${msg}`);
 
       return {

@@ -38,6 +38,7 @@ import type {
   JewelcraftingRecipeDef,
   JewelcraftingRecipesData,
   CampConfig,
+  PuzzleConfig,
   BowyerRecipeDef,
   BowyerRecipesData,
   WoodworkingRecipeDef,
@@ -112,6 +113,7 @@ export class DataLoader {
   private cropsConfig?: CropsConfig;
   private cookingConfigData?: CookingConfig;
   private campConfigData?: CampConfig;
+  private puzzleConfigData?: PuzzleConfig;
   private craftingRanksData?: CraftingRanksData;
   private luckConfigData?: LuckConfig;
   private woodworkingRecipesData?: WoodworkingRecipesData;
@@ -137,7 +139,7 @@ export class DataLoader {
   }
 
   public async loadAll(): Promise<void> {
-    const [player, weapons, classes, enemies, skills, statusEffects, buildables, rooms, hiddenSkills, skillBooks, researchTree, alchemyRecipes, cookingRecipes, blacksmithRecipes, bowyerRecipes, armors, armorsmithRecipes, foods, moodEffects, dungeon, gathering, items, recruits, craftingConfig, introNarrative, enchantingRecipes, statGains, crops, cookingConfig, campConfig, craftingRanks, luckConfig, woodworkingRecipes, stonemasonRecipes, alchemyConfig, throwingConfig, gearRarity, tamingConfig, husbandryConfig, beastCompanionConfig, merchantConfig, merchantStock, tailoringRecipes, jewelcraftingRecipes] = await Promise.all([
+    const [player, weapons, classes, enemies, skills, statusEffects, buildables, rooms, hiddenSkills, skillBooks, researchTree, alchemyRecipes, cookingRecipes, blacksmithRecipes, bowyerRecipes, armors, armorsmithRecipes, foods, moodEffects, dungeon, gathering, items, recruits, craftingConfig, introNarrative, enchantingRecipes, statGains, crops, cookingConfig, campConfig, craftingRanks, luckConfig, woodworkingRecipes, stonemasonRecipes, alchemyConfig, throwingConfig, gearRarity, tamingConfig, husbandryConfig, beastCompanionConfig, merchantConfig, merchantStock, tailoringRecipes, jewelcraftingRecipes, puzzleConfig] = await Promise.all([
       fetch('/data/player.json').then((res) => res.json()),
       fetch('/data/weapons.json').then((res) => res.json()),
       fetch('/data/classes.json').then((res) => res.json()),
@@ -181,7 +183,8 @@ export class DataLoader {
       fetch('/data/merchantConfig.json').then((res) => res.json()).catch(() => null),
       fetch('/data/merchantStock.json').then((res) => res.json()).catch(() => null),
       fetch('/data/tailoringRecipes.json').then((res) => res.json()).catch(() => null),
-      fetch('/data/jewelcraftingRecipes.json').then((res) => res.json()).catch(() => null)
+      fetch('/data/jewelcraftingRecipes.json').then((res) => res.json()).catch(() => null),
+      fetch('/data/puzzleConfig.json').then((res) => res.json()).catch(() => null)
     ]);
 
     this.playerData = player as PlayerData;
@@ -231,6 +234,9 @@ export class DataLoader {
     }
     if (luckConfig) {
       this.luckConfigData = luckConfig as LuckConfig;
+    }
+    if (puzzleConfig) {
+      this.puzzleConfigData = puzzleConfig as PuzzleConfig;
     }
     if (alchemyConfig) {
       this.alchemyConfigData = alchemyConfig as AlchemyConfig;
@@ -1112,6 +1118,43 @@ export class DataLoader {
       critDamageBaseMultiplier: 1.5,
       critDamagePerLevelMultiplier: 0.005,
       lifeStealPerLevel: 0.001
+    };
+  }
+
+  public getPuzzleConfig(): PuzzleConfig {
+    if (this.puzzleConfigData) {
+      return this.puzzleConfigData;
+    }
+    try {
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        const fsModule = (globalThis as any).fs || (typeof require !== 'undefined' ? require('node:fs') : undefined);
+        if (fsModule && fsModule.existsSync('data/puzzleConfig.json')) {
+          this.puzzleConfigData = JSON.parse(fsModule.readFileSync('data/puzzleConfig.json', 'utf8'));
+          return this.puzzleConfigData!;
+        }
+      }
+    } catch { /* fallback */ }
+    return {
+      perceptionExpOnReveal: { secret_door: 15, lever: 10, locked_chest: 10, trap: 10 },
+      lockpickExp: { doorSuccess: 40, chestSuccess: 35, lever: 20, disarm: 25, fail: 5 },
+      vault: { minFloor: 3, chancePerFloor: 0.35, enemyMultiplier: 2, nodeMultiplier: 2, doorLockPenalty: 0.15 },
+      chest: {
+        minFloor: 2,
+        maxPerFloor: 2,
+        chancePerSlot: 0.5,
+        tiers: {
+          simple: { lockPenalty: 0, lootRolls: 1, expMultiplier: 1 },
+          sturdy: { lockPenalty: 0.10, lootRolls: 2, expMultiplier: 1.5 },
+          masterwork: { lockPenalty: 0.20, lootRolls: 3, expMultiplier: 2 }
+        },
+        tierWeightsByFloorBand: [
+          { maxFloor: 5, simple: 70, sturdy: 25, masterwork: 5 },
+          { maxFloor: 10, simple: 40, sturdy: 45, masterwork: 15 },
+          { maxFloor: 9999, simple: 20, sturdy: 45, masterwork: 35 }
+        ],
+        trapChance: 0.3
+      },
+      trap: { disarmPenalty: 0.10, bladeDamagePercent: 0.15, bonusLootRolls: 1, types: ['poison', 'blade'] }
     };
   }
 

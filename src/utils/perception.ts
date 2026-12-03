@@ -20,7 +20,7 @@ export function computeDetectionChance(
  * Returns the list of discovered caches and their revealer.
  */
 export function runDetectionTick<
-  C extends { x: number; y: number; roomIndex?: number },
+  C extends { x: number; y: number; roomIndex?: number; tiles?: { x: number; y: number }[] },
   P extends { gridPos: { x: number; y: number }; state?: string; progression: { getProficiencyLevel(skillId: string): number } }
 >(
   caches: C[],
@@ -38,7 +38,9 @@ export function runDetectionTick<
       if (member.state === 'dead' || member.state === 'downed') continue;
       const perks = getPerks(member);
       const radius = perks.detectionRadius ?? 3;
-      const dist = Math.max(Math.abs(member.gridPos.x - cache.x), Math.abs(member.gridPos.y - cache.y));
+      const dist = cache.tiles && cache.tiles.length > 0
+        ? Math.min(...cache.tiles.map(t => Math.max(Math.abs(member.gridPos.x - t.x), Math.abs(member.gridPos.y - t.y))))
+        : Math.max(Math.abs(member.gridPos.x - cache.x), Math.abs(member.gridPos.y - cache.y));
       if (dist <= radius) {
         const percLevel = member.progression.getProficiencyLevel('perception');
         const chance = computeDetectionChance(percLevel, perks);
@@ -55,10 +57,11 @@ export function runDetectionTick<
 }
 
 /**
- * Checks if any living party member stepped directly onto an undiscovered cache tile.
+ * Checks if any living party member stepped directly onto an undiscovered cache/feature tile.
+ * Features with `stepReveal === false` (such as secret doors) opt out of step reveal.
  */
 export function findStepReveals<
-  C extends { x: number; y: number; roomIndex?: number },
+  C extends { x: number; y: number; roomIndex?: number; stepReveal?: boolean },
   P extends { gridPos: { x: number; y: number }; state?: string }
 >(
   caches: C[],
@@ -72,6 +75,7 @@ export function findStepReveals<
     if (member.state === 'dead' || member.state === 'downed') continue;
     for (let i = caches.length - 1; i >= 0; i--) {
       const cache = caches[i];
+      if (cache.stepReveal === false) continue;
       if (!revealedSet.has(cache) && member.gridPos.x === cache.x && member.gridPos.y === cache.y) {
         revealedSet.add(cache);
         reveals.push({ cache, revealer: member });

@@ -859,7 +859,7 @@ export class SkillSystem {
         };
         const cTile = { x: Math.floor(caster.x / caster.tileSize), y: Math.floor(caster.y / caster.tileSize) };
         for (const enemy of this.combatSystem.enemies) {
-          if (enemy.state === 'dead' || enemy.state === 'downed') continue;
+          if (enemy.state === 'dead' || enemy.state === 'downed' || this.combatSystem.isEnemySealedInVault?.(enemy)) continue;
           const eTile = { x: Math.floor(enemy.x / enemy.tileSize), y: Math.floor(enemy.y / enemy.tileSize) };
           const dist = Math.max(Math.abs(cTile.x - eTile.x), Math.abs(cTile.y - eTile.y));
           if (dist <= radius) {
@@ -1098,7 +1098,7 @@ export class SkillSystem {
       const maxTargets = area.maxTargets ?? 1;
       let hitCount = 0;
       for (const enemy of this.combatSystem.enemies) {
-        if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed') continue;
+        if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed' || this.combatSystem.isEnemySealedInVault?.(enemy)) continue;
         const eTile = getTile(enemy);
         const dist = Math.max(Math.abs(eTile.x - tTile.x), Math.abs(eTile.y - tTile.y));
         if (dist <= radius) {
@@ -1119,7 +1119,7 @@ export class SkillSystem {
       const centerEntity = (area.center === 'caster' || !primaryTarget) ? caster : primaryTarget;
       const cTile = getTile(centerEntity);
       for (const enemy of this.combatSystem.enemies) {
-        if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed') continue;
+        if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed' || this.combatSystem.isEnemySealedInVault?.(enemy)) continue;
         const eTile = getTile(enemy);
         const dist = Math.max(Math.abs(cTile.x - eTile.x), Math.abs(cTile.y - eTile.y));
         if (dist <= radius) {
@@ -1152,7 +1152,7 @@ export class SkillSystem {
       const candidates: { enemy: any; proj: number }[] = [];
 
       for (const enemy of this.combatSystem.enemies) {
-        if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed') continue;
+        if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed' || this.combatSystem.isEnemySealedInVault?.(enemy)) continue;
 
         const ex = enemy.x - primaryTarget.x;
         const ey = enemy.y - primaryTarget.y;

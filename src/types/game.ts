@@ -1507,6 +1507,7 @@ export interface EnemySpawnDef {
   x: number;
   y: number;
   roomIndex: number;
+  vaultFeatureId?: string;
 }
 
 export interface GatheringLootEntry {
@@ -1561,6 +1562,68 @@ export interface BushSpawnDef {
   nodeTypeId?: string;
 }
 
+export type HiddenFeatureKind =
+  | 'cache'
+  | 'secret_door'
+  | 'lever'
+  | 'locked_chest';
+
+export type ChestTier = 'simple' | 'sturdy' | 'masterwork';
+
+export interface HiddenFeature {
+  id: string;
+  kind: HiddenFeatureKind;
+  x: number;
+  y: number;
+  roomIndex: number;
+  tiles?: GridPos[];
+  stepReveal?: boolean;
+  data?: Record<string, any>;
+}
+
+export interface PuzzleConfig {
+  perceptionExpOnReveal: {
+    secret_door: number;
+    lever: number;
+    locked_chest: number;
+    trap: number;
+    [key: string]: number;
+  };
+  lockpickExp: {
+    doorSuccess: number;
+    chestSuccess: number;
+    lever: number;
+    disarm: number;
+    fail: number;
+  };
+  vault: {
+    minFloor: number;
+    chancePerFloor: number;
+    enemyMultiplier: number;
+    nodeMultiplier: number;
+    doorLockPenalty: number;
+  };
+  chest: {
+    minFloor: number;
+    maxPerFloor: number;
+    chancePerSlot: number;
+    tiers: Record<ChestTier, { lockPenalty: number; lootRolls: number; expMultiplier: number }>;
+    tierWeightsByFloorBand: Array<{
+      maxFloor: number;
+      simple: number;
+      sturdy: number;
+      masterwork: number;
+    }>;
+    trapChance: number;
+  };
+  trap: {
+    disarmPenalty: number;
+    bladeDamagePercent: number;
+    bonusLootRolls: number;
+    types: Array<'poison' | 'blade'>;
+  };
+}
+
 export interface GeneratedDungeon {
   width: number;
   height: number;
@@ -1576,6 +1639,7 @@ export interface GeneratedDungeon {
   overgrownGrove?: { roomIndex: number; treantPos: GridPos } | null;
   groveEligible?: boolean;
   hiddenCaches?: { x: number; y: number; roomIndex: number }[];
+  hiddenFeatures?: HiddenFeature[];
   crystalRoomIdx?: number;
 }
 

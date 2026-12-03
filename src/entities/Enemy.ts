@@ -19,6 +19,7 @@ export class Enemy extends Entity {
   public lastRepathTimeMs: number = 0;
   public repathIntervalMs: number = 400;
   public roomIndex?: number;
+  public vaultFeatureId: string | null = null;
 
   public eliteAura?: Phaser.GameObjects.Graphics;
   public eliteLabel?: Phaser.GameObjects.Text;

@@ -1,0 +1,190 @@
+=== Wave 3: Utility Classes Validation (Excavator, Angler, Locksmith) ===
+
+[GameState] Initialized from player.json boot seed with Hero & Valerie: {
+  hp: undefined,
+  criticalHp: undefined,
+  energy: undefined,
+  knownSkillIds: [],
+  equippedSkillIds: [],
+  autocastMap: {},
+  skillCooldownsRemainingMs: {},
+  proficiencies: {
+    short_swords: { level: 0, currentExp: 0 },
+    construction: { level: 0, currentExp: 0 },
+    fist: { level: 0, currentExp: 0 }
+  },
+  classLevels: {},
+  unlockedClasses: [],
+  resources: { wood: 0, ore: 0 },
+  placedBuildables: [],
+  hunger: 100,
+  mood: 50,
+  currentGameDay: 1,
+  foodItems: [],
+  equippedWeaponId: 'short_swords',
+  offhandWeaponId: null,
+  dungeonFloorCount: 0,
+  encounteredEnemies: [],
+  discoveredProficiencies: [ 'short_swords' ],
+  discoveredStatusEffects: [],
+  discoveredGatheringNodes: [],
+  defeatedAreaBosses: [],
+  quickSlots: [ 'revive_potion', 'bandage', 'energy_potion', 'antidote' ],
+  worldFlags: {},
+  grovePityCounter: 0,
+  gold: 0,
+  merchantVisit: {
+    placed: false,
+    present: false,
+    nextArrivalDay: 1,
+    visitNumber: 0,
+    stock: []
+  },
+  party: [
+    {
+      id: 'hero',
+      name: 'Guild Hero',
+      avatarKey: 'player-avatar',
+      hp: undefined,
+      criticalHp: undefined,
+      energy: undefined,
+      equippedWeaponId: 'short_swords',
+      offhandWeaponId: null,
+      inventory: [Object],
+      knownSkillIds: [],
+      equippedSkillIds: [],
+      autocastMap: {},
+      skillCooldownsRemainingMs: {},
+      proficiencies: [Object],
+      classLevels: {},
+      classStats: {},
+      unlockedClasses: [],
+      activeClass: null,
+      bookLearnedSkills: [],
+      hunger: 100,
+      mood: 50,
+      state: 'idle'
+    },
+    {
+      id: 'companion_1',
+      name: 'Valerie',
+      avatarKey: 'companion-avatar',
+      avatarTextureKey: 'companion-avatar',
+      hp: 50,
+      criticalHp: 25,
+      energy: 100,
+      equippedWeaponId: 'bows',
+      offhandWeaponId: 'daggers',
+      inventory: [Object],
+      knownSkillIds: [Array],
+      equippedSkillIds: [Array],
+      autocastMap: [Object],
+      skillCooldownsRemainingMs: {},
+      proficiencies: [Object],
+      classLevels: [Object],
+      classStats: [Object],
+      unlockedClasses: [Array],
+      activeClass: 'scout',
+      bookLearnedSkills: [],
+      hunger: 100,
+      mood: 50,
+      state: 'idle'
+    }
+  ]
+}
+--- Test 1: Data Categorization and Combat System Exclusion ---
+[Player:Guild Hero] Cannot set active class to 'excavator': crafting classes are passive masteries.
+[Player:Guild Hero] Cannot set active class to 'angler': crafting classes are passive masteries.
+[Player:Guild Hero] Cannot set active class to 'locksmith': crafting classes are passive masteries.
+✔ Excavator, Angler, and Locksmith categorized as crafting and blocked from activeClass.
+
+--- Test 2: Perk Helper Calculation & Text (0, 10, 40) ---
+✔ Perk calculation and formatting match spec: Lv 0 is 0%, Lv 10 is 10%, Lv 40 capped at 15%.
+
+--- Test 3: Excavator In Action (Forced Rolls & Bonus Yield) ---
+[Progression] +15 EXP for 'digging' (Guild Hero). Current: Level 0 (15/50 EXP)
+[Progression] Recorded tx 'digging': +15 EXP for Guild Hero, resulting total: Level 0 (15/50 EXP)
+[KnowledgeBase] 🪵 Gathering node discovered: 'dig_spot'! (+1 RP)
+[KnowledgeBase] ⚔️ Proficiency discovered: 'digging'! (+1 RP)
+[Gathering] ⛏️ Dug up 1x Dirt! (+15 Digging EXP)
+[Gathering] Dig Spot at (5, 5) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'excavator' (Guild Hero). Current: Level 10 (15/90 EXP)
+[Progression] +15 EXP for 'digging' (Guild Hero). Current: Level 0 (30/50 EXP)
+[Progression] Recorded tx 'digging': +15 EXP for Guild Hero, resulting total: Level 0 (30/50 EXP)
+[Gathering] ⛏️ Dug up 1x Dirt & Bonus 1x Dirt! (+15 Digging EXP)
+[Gathering] Dig Spot at (5, 5) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'excavator' (Guild Hero). Current: Level 10 (30/90 EXP)
+[Progression] +15 EXP for 'digging' (Guild Hero). Current: Level 0 (45/50 EXP)
+[Progression] Recorded tx 'digging': +15 EXP for Guild Hero, resulting total: Level 0 (45/50 EXP)
+[Gathering] ⛏️ Dug up 1x Clay! (+15 Digging EXP)
+[Gathering] Dig Spot at (5, 5) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'excavator' (Guild Hero). Current: Level 40 (45/210 EXP)
+[Progression] +15 EXP for 'digging' (Guild Hero). Current: Level 1 (10/54 EXP)
+[Progression] Recorded tx 'digging': +15 EXP for Guild Hero, resulting total: Level 1 (10/54 EXP)
+[Progression] LEVEL UP! 'digging' is now Level 1! (Gained 1 level(s))
+[Progression] ✨ SKILL DISCOVERED: 'digging' reached Level 1 by Guild Hero! ✨
+[Gathering] ⛏️ Dug up 1x Dirt & Bonus 1x Dirt! (+15 Digging EXP)
+[Gathering] Dig Spot at (5, 5) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'excavator' (Guild Hero). Current: Level 40 (60/210 EXP)
+[Progression] +15 EXP for 'digging' (Guild Hero). Current: Level 1 (25/54 EXP)
+[Progression] Recorded tx 'digging': +15 EXP for Guild Hero, resulting total: Level 1 (25/54 EXP)
+[Gathering] ⛏️ Dug up 1x Dirt! (+15 Digging EXP)
+[Gathering] Dig Spot at (5, 5) stays depleted for remainder of floor visit.
+✔ Excavator bonus yield and class EXP verified for locked, Lv 10 (< 10% proc, > 10% no-proc), and Lv 40 (15% cap).
+
+--- Test 4: Angler In Action (Forced Rolls & Extra Fish/Item) ---
+[Progression] +15 EXP for 'fishing' (Guild Hero). Current: Level 0 (15/50 EXP)
+[Progression] Recorded tx 'fishing': +15 EXP for Guild Hero, resulting total: Level 0 (15/50 EXP)
+[KnowledgeBase] 🪵 Gathering node discovered: 'fishing_spot'! (+1 RP)
+[KnowledgeBase] ⚔️ Proficiency discovered: 'fishing'! (+1 RP)
+[Gathering] 🎣 Caught 1x Raw Fish! (+15 Fishing EXP)
+[Gathering] Fishing Spot at (6, 6) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'angler' (Guild Hero). Current: Level 10 (15/90 EXP)
+[Progression] +15 EXP for 'fishing' (Guild Hero). Current: Level 0 (30/50 EXP)
+[Progression] Recorded tx 'fishing': +15 EXP for Guild Hero, resulting total: Level 0 (30/50 EXP)
+[Gathering] 🎣 Caught 2x Raw Fish! (+15 Fishing EXP)
+[Gathering] Fishing Spot at (6, 6) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'angler' (Guild Hero). Current: Level 10 (30/90 EXP)
+[Progression] +15 EXP for 'fishing' (Guild Hero). Current: Level 0 (45/50 EXP)
+[Progression] Recorded tx 'fishing': +15 EXP for Guild Hero, resulting total: Level 0 (45/50 EXP)
+[Gathering] 🎣 Caught 1x Raw Fish! (+15 Fishing EXP)
+[Gathering] Fishing Spot at (6, 6) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'angler' (Guild Hero). Current: Level 40 (45/210 EXP)
+[Progression] +15 EXP for 'fishing' (Guild Hero). Current: Level 1 (10/54 EXP)
+[Progression] Recorded tx 'fishing': +15 EXP for Guild Hero, resulting total: Level 1 (10/54 EXP)
+[Progression] LEVEL UP! 'fishing' is now Level 1! (Gained 1 level(s))
+[Progression] ✨ SKILL DISCOVERED: 'fishing' reached Level 1 by Guild Hero! ✨
+[Gathering] 🎣 Caught 2x Raw Fish! (+15 Fishing EXP)
+[Gathering] Fishing Spot at (6, 6) stays depleted for remainder of floor visit.
+[Progression] +15 Class EXP for 'angler' (Guild Hero). Current: Level 40 (60/210 EXP)
+[Progression] +15 EXP for 'fishing' (Guild Hero). Current: Level 1 (25/54 EXP)
+[Progression] Recorded tx 'fishing': +15 EXP for Guild Hero, resulting total: Level 1 (25/54 EXP)
+[Gathering] 🎣 Caught 1x Raw Fish! (+15 Fishing EXP)
+[Gathering] Fishing Spot at (6, 6) stays depleted for remainder of floor visit.
+✔ Angler bonus yield and class EXP verified for locked, Lv 10 (< 10% proc, > 10% no-proc), and Lv 40 (15% cap).
+
+--- Test 5: Locksmith In Action (Success Rate Parity, Steady Hands & Class EXP) ---
+[Progression] +5 EXP for 'lockpicking' (Guild Hero). Current: Level 0 (5/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Guild Hero, resulting total: Level 0 (5/50 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 1 lockpick without opening the Locked Box. Guild Hero gained +5 Lockpicking EXP.
+[Progression] +5 EXP for 'lockpicking' (Guild Hero). Current: Level 0 (10/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Guild Hero, resulting total: Level 0 (10/50 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 0 lockpicks without opening the Locked Box. Guild Hero gained +5 Lockpicking EXP.
+[Progression] +5 EXP for 'lockpicking' (Guild Hero). Current: Level 0 (15/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Guild Hero, resulting total: Level 0 (15/50 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 1 lockpick without opening the Locked Box. Guild Hero gained +5 Lockpicking EXP.
+[Progression] +5 EXP for 'lockpicking' (Guild Hero). Current: Level 0 (20/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Guild Hero, resulting total: Level 0 (20/50 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 0 lockpicks without opening the Locked Box. Guild Hero gained +5 Lockpicking EXP.
+[Progression] +5 EXP for 'lockpicking' (Guild Hero). Current: Level 0 (25/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Guild Hero, resulting total: Level 0 (25/50 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 1 lockpick without opening the Locked Box. Guild Hero gained +5 Lockpicking EXP.
+[Progression] +35 EXP for 'lockpicking' (Guild Hero). Current: Level 1 (10/54 EXP)
+[Progression] Recorded tx 'lockpicking': +35 EXP for Guild Hero, resulting total: Level 1 (10/54 EXP)
+[Progression] LEVEL UP! 'lockpicking' is now Level 1! (Gained 1 level(s))
+[Progression] ✨ SKILL DISCOVERED: 'lockpicking' reached Level 1 by Guild Hero! ✨
+[Progression] +35 Class EXP for 'locksmith' (Guild Hero). Current: Level 40 (35/210 EXP)
+[Lockpicking] ✨ Success! Guild Hero picked the Locked Box on roll 1 (+35 Lockpicking EXP)! Found: Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1. (Lockpick survived intact)
+✔ Locksmith success rate parity, Steady Hands perk rolls, and acting-only Class EXP verified.
+
+=== ALL WAVE 3 TESTS PASSED ===

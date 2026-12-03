@@ -1,0 +1,80 @@
+================================================================
+🧪 RUNNING CHECKLIST 11 PART A: PUZZLES, VAULTS, LEVERS & CHESTS
+================================================================
+
+--- TEST 1: Determinism, Seal Check & Empty Doorways (200 seeds) ---
+✓ PASS: Determinism, seal check, and empty doorway invariants verified (17 vaults in F3 seeds 1..50).
+
+--- TEST 2: Secret Doors, Detection, HUD Context Button & Hotkey 5 ---
+[Progression] +15 EXP for 'perception' (Kaelen). Current: Level 0 (15/50 EXP)
+[Progression] Recorded tx 'perception': +15 EXP for Kaelen, resulting total: Level 0 (15/50 EXP)
+[Progression] +5 EXP for 'lockpicking' (Kaelen). Current: Level 0 (5/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Kaelen, resulting total: Level 0 (5/50 EXP)
+[Progression] +5 EXP for 'lockpicking' (Kaelen). Current: Level 0 (10/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Kaelen, resulting total: Level 0 (10/50 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 2 lockpicks without opening the Secret Door. Kaelen gained +10 Lockpicking EXP.
+[Progression] +40 EXP for 'lockpicking' (Kaelen). Current: Level 1 (0/54 EXP)
+[Progression] Recorded tx 'lockpicking': +40 EXP for Kaelen, resulting total: Level 1 (0/54 EXP)
+[Progression] LEVEL UP! 'lockpicking' is now Level 1! (Gained 1 level(s))
+[Progression] ✨ SKILL DISCOVERED: 'lockpicking' reached Level 1 by Kaelen! ✨
+[Lockpicking] ✨ Success! Kaelen picked the Secret Door on roll 1 (+40 Lockpicking EXP)! (Lockpick survived intact)
+✓ PASS: Secret door detection, step opt-out, actor-only picks, context button, and hotkey 5 verified.
+
+--- TEST 3: Hidden Lever ---
+[Progression] +10 EXP for 'perception' (Kaelen). Current: Level 0 (10/50 EXP)
+[Progression] Recorded tx 'perception': +10 EXP for Kaelen, resulting total: Level 0 (10/50 EXP)
+[Progression] +20 EXP for 'lockpicking' (Kaelen). Current: Level 0 (20/50 EXP)
+[Progression] Recorded tx 'lockpicking': +20 EXP for Kaelen, resulting total: Level 0 (20/50 EXP)
+✓ PASS: Hidden lever opens vault, grants +20 EXP once, and ignores second pull.
+
+--- TEST 4: Vault Contents (No Crypts Orc) & Enemy Inert Isolation ---
+[Combat] Goblin Archer aggroed on Hero! (Distance: 1 tiles)
+[KnowledgeBase] 🐺 First encountered enemy: 'goblin_archer'! (+1 RP)
+[Bestiary] 🐺 First encounter with Goblin Archer! (+1 RP)
+[Combat] Goblin Archer hits Hero for 4 damage!
+[Combat Retaliation] ⚔️ Hero was attacked by Goblin Archer while unengaged! Commanding 1 idle party member(s) to retaliate!
+[Input] Engaged Enemy: Goblin Archer at (35, 14)
+[DIAG:Combat] ⚔️ Hero attacks Goblin Archer with Katana! inCombat: false, Pre-EN: 100.0, Post-EN: 100.0, Range: 1, Dist: 1
+[Combat] Hero attacks Goblin Archer with Katana for 6.0 damage! (Base: 6, Lv 0 Bonus: +0.0, Accuracy: 65.0%)
+[StatusEffect] Applied Bleed to Goblin Archer!
+[KnowledgeBase] 🧪 Status effect discovered: 'bleed'! (+1 RP)
+[Progression] +2 EXP for 'katana' (Hero). Current: Level 0 (2/50 EXP)
+[Progression] Recorded tx 'katana': +2 EXP for Hero, resulting total: Level 0 (2/50 EXP)
+✓ PASS: Crypts/Abyss vault contents and 10s closed-door aggro isolation verified.
+
+--- TEST 5: Locked Chests, Jamming, Trapped Chests & Blade/Poison Traps ---
+[Progression] +10 EXP for 'perception' (Rogue). Current: Level 0 (10/50 EXP)
+[Progression] Recorded tx 'perception': +10 EXP for Rogue, resulting total: Level 0 (10/50 EXP)
+[Progression] +5 EXP for 'lockpicking' (Rogue). Current: Level 0 (5/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Rogue, resulting total: Level 0 (5/50 EXP)
+[Progression] +5 EXP for 'lockpicking' (Rogue). Current: Level 0 (10/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Rogue, resulting total: Level 0 (10/50 EXP)
+[Progression] +5 EXP for 'lockpicking' (Rogue). Current: Level 0 (15/50 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Rogue, resulting total: Level 0 (15/50 EXP)
+[Progression] +15 EXP for 'lockpicking' (Rogue). Current: Level 0 (30/50 EXP)
+[Progression] Recorded tx 'lockpicking': +15 EXP for Rogue, resulting total: Level 0 (30/50 EXP)
+[Lockpicking] 💥 Lockpicking failed! All 3 lockpicks broke and the sturdy Locked Chest jammed! Rogue gained +30 Lockpicking EXP!
+[Progression] +70 EXP for 'lockpicking' (Rogue). Current: Level 1 (50/54 EXP)
+[Progression] Recorded tx 'lockpicking': +70 EXP for Rogue, resulting total: Level 1 (50/54 EXP)
+[Progression] LEVEL UP! 'lockpicking' is now Level 1! (Gained 1 level(s))
+[Progression] ✨ SKILL DISCOVERED: 'lockpicking' reached Level 1 by Rogue! ✨
+[Lockpicking] ✨ Success! Rogue picked the masterwork Locked Chest on roll 1 (+70 Lockpicking EXP)! Found: Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1, Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1, Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1, Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1. (Lockpick survived intact)
+[Progression] +5 EXP for 'lockpicking' (Rogue). Current: Level 2 (1/58 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Rogue, resulting total: Level 2 (1/58 EXP)
+[Progression] LEVEL UP! 'lockpicking' is now Level 2! (Gained 1 level(s))
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 1 lockpick without opening the Chest Trap. Rogue gained +5 Lockpicking EXP.
+[KnowledgeBase] 🧪 Status effect discovered: 'poison'! (+1 RP)
+[Progression] +25 EXP for 'lockpicking' (Rogue). Current: Level 2 (26/58 EXP)
+[Progression] Recorded tx 'lockpicking': +25 EXP for Rogue, resulting total: Level 2 (26/58 EXP)
+[Lockpicking] ✨ Success! Rogue picked the Chest Trap on roll 1 (+25 Lockpicking EXP)! (Lockpick survived intact)
+✓ PASS: Locked chests, jamming, blade/poison traps, and disarming verified.
+
+--- TEST 6: Gating & Per-Floor State Reset ---
+[Progression] +15 EXP for 'perception' (Kaelen). Current: Level 0 (30/50 EXP)
+[Progression] Recorded tx 'perception': +15 EXP for Kaelen, resulting total: Level 0 (30/50 EXP)
+✓ PASS: Gating and per-floor state reset verified.
+
+================================================================
+ALL CHECKLIST 11 PART A TESTS PASSED! ✓
+================================================================
+[Combat:Kite] 🏹 Goblin Archer kiting back from Hero to (33, 14)!

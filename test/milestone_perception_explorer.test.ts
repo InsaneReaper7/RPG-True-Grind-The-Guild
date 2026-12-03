@@ -58,7 +58,8 @@ for (let seed = 1; seed <= 50; seed++) {
     floorNumber: 3,
     isTutorialComplete: true,
     isDiggingUnlocked: true,
-    grove: { staffObtained: false, misses: 5 }
+    grove: { staffObtained: false, misses: 5 },
+    puzzles: false
   });
 
   const floorData = {

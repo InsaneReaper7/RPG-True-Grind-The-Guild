@@ -2941,6 +2941,82 @@ export class TextureGenerator {
         g.destroy();
       }
     }
+
+    // Checklist 11 Part A: Secret Door, Hidden Lever, Locked Chest textures
+    if (!scene.textures.exists('secret-door')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x475569, 1);
+      g.fillRect(0, 0, tileSize, tileSize);
+      g.fillStyle(0x78350f, 1);
+      g.fillRect(4, 2, tileSize - 8, tileSize - 4);
+      g.lineStyle(2, 0xfbbf24, 1);
+      g.strokeRect(4, 2, tileSize - 8, tileSize - 4);
+      g.fillStyle(0xfacc15, 1);
+      g.fillCircle(tileSize - 9, tileSize / 2, 2.5);
+      g.generateTexture('secret-door', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('hidden-lever')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x475569, 1);
+      g.fillRect(8, 20, tileSize - 16, 8);
+      g.lineStyle(3, 0xcbd5e1, 1);
+      g.lineBetween(tileSize / 2, 20, tileSize / 2 - 6, 8);
+      g.fillStyle(0xef4444, 1);
+      g.fillCircle(tileSize / 2 - 6, 8, 3);
+      g.generateTexture('hidden-lever', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('hidden-lever-pulled')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x475569, 1);
+      g.fillRect(8, 20, tileSize - 16, 8);
+      g.lineStyle(3, 0x94a3b8, 1);
+      g.lineBetween(tileSize / 2, 20, tileSize / 2 + 6, 8);
+      g.fillStyle(0x22c55e, 1);
+      g.fillCircle(tileSize / 2 + 6, 8, 3);
+      g.generateTexture('hidden-lever-pulled', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('locked-chest')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x78350f, 1);
+      g.fillRect(4, 8, tileSize - 8, tileSize - 14);
+      g.lineStyle(2, 0xf59e0b, 1);
+      g.strokeRect(4, 8, tileSize - 8, tileSize - 14);
+      g.fillStyle(0xfacc15, 1);
+      g.fillRect(tileSize / 2 - 2, 13, 4, 5);
+      g.generateTexture('locked-chest', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('locked-chest-open')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x451a03, 1);
+      g.fillRect(4, 12, tileSize - 8, tileSize - 18);
+      g.lineStyle(2, 0xd97706, 1);
+      g.strokeRect(4, 12, tileSize - 8, tileSize - 18);
+      g.fillStyle(0x1f2937, 1);
+      g.fillRect(6, 13, tileSize - 12, 4);
+      g.generateTexture('locked-chest-open', tileSize, tileSize);
+      g.destroy();
+    }
+
+    if (!scene.textures.exists('locked-chest-jammed')) {
+      const g = scene.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x3f2e21, 1);
+      g.fillRect(4, 8, tileSize - 8, tileSize - 14);
+      g.lineStyle(2, 0x991b1b, 1);
+      g.strokeRect(4, 8, tileSize - 8, tileSize - 14);
+      g.lineStyle(2, 0xef4444, 1);
+      g.lineBetween(10, 11, tileSize - 10, tileSize - 11);
+      g.lineBetween(tileSize - 10, 11, 10, tileSize - 11);
+      g.generateTexture('locked-chest-jammed', tileSize, tileSize);
+      g.destroy();
+    }
   }
 }
 

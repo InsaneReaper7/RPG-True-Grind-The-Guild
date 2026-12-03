@@ -13,8 +13,10 @@ import { HUD } from '../ui/HUD';
 import { GameState } from '../systems/GameState';
 import { ResearchSystem } from '../systems/ResearchSystem';
 import { CraftingSystem } from '../systems/CraftingSystem';
-import { GridPos, EnemyDef, GeneratedDungeon, DungeonRoom, GatheringNodeDef, CharacterSnapshot, TrainableStat } from '../types/game';
+import { GridPos, EnemyDef, GeneratedDungeon, DungeonRoom, GatheringNodeDef, CharacterSnapshot, TrainableStat, HiddenFeature, ChestTier } from '../types/game';
 import { HiddenSkillSystem } from '../systems/HiddenSkillSystem';
+import { LockpickingSystem } from '../systems/LockpickingSystem';
+import { createPassiveRng } from '../utils/rng';
 import { TileClaimDebugOverlay } from '../ui/TileClaimDebugOverlay';
 import { TutorialSystem } from '../systems/TutorialSystem';
 import { isTypingInTextField } from '../utils/inputGuard';
@@ -145,6 +147,13 @@ export class MainScene extends Phaser.Scene {
     inCombatSetup: boolean;
   } | null = null;
   public undiscoveredCaches: { x: number; y: number; roomIndex: number }[] = [];
+  public undiscoveredFeatures: HiddenFeature[] = [];
+  public revealedFeatures: HiddenFeature[] = [];
+  public puzzleInteractionRng: () => number = createPassiveRng(4133);
+  private puzzleFeatureSprites: Map<string, Phaser.GameObjects.Sprite[]> = new Map();
+  private puzzleTrapMarkers: Map<string, Phaser.GameObjects.Text> = new Map();
+  private trapRolledMembers: Map<string, Set<string>> = new Map();
+  private closedVaultIds: Set<string> = new Set();
   public cacheDetectionRng: () => number = Math.random;
   public cookingLootRng?: () => number;
   private cacheDetectionAccumulatorMs: number = 0;
@@ -263,11 +272,53 @@ export class MainScene extends Phaser.Scene {
     this.visitedRoomIndices.clear();
     this.undiscoveredCaches = [];
     this.cacheDetectionAccumulatorMs = 0;
+    this.clearPuzzleState?.();
+  }
+
+  public clearPuzzleState(): void {
+    this.undiscoveredFeatures = [];
+    this.revealedFeatures = [];
+    for (const sprites of this.puzzleFeatureSprites.values()) {
+      for (const s of sprites) {
+        s?.destroy?.();
+      }
+    }
+    this.puzzleFeatureSprites.clear();
+    for (const marker of this.puzzleTrapMarkers.values()) {
+      marker?.destroy?.();
+    }
+    this.puzzleTrapMarkers.clear();
+    this.trapRolledMembers.clear();
+    this.closedVaultIds.clear();
+    this.hud?.closePuzzleActionPrompt?.();
   }
 
   public resetFloorState(): void {
+    this.clearPuzzleState();
     this.visitedRoomIndices.clear();
     this.undiscoveredCaches = this.dungeon?.hiddenCaches ? [...this.dungeon.hiddenCaches] : [];
+    const baseFeatures = this.dungeon?.hiddenFeatures
+      ? this.dungeon.hiddenFeatures.map(f => ({
+          ...f,
+          tiles: f.tiles ? f.tiles.map(t => ({ ...t })) : undefined,
+          data: f.data ? { ...f.data } : undefined
+        }))
+      : this.undiscoveredCaches.map((c, idx) => ({
+          id: `cache_${idx}`,
+          kind: 'cache' as const,
+          x: c.x,
+          y: c.y,
+          roomIndex: c.roomIndex,
+          stepReveal: true
+        }));
+    this.undiscoveredFeatures = baseFeatures;
+    for (const f of this.undiscoveredFeatures) {
+      if (f.kind === 'secret_door' && !f.data?.opened) {
+        this.closedVaultIds.add(f.id);
+      }
+    }
+    const seedVal = this.currentFloorSeed || this.dungeon?.seed || 1;
+    this.puzzleInteractionRng = createPassiveRng(seedVal * 61 + 4133);
     this.cacheDetectionAccumulatorMs = 0;
     this.checkRoomExploration(true);
   }
@@ -673,6 +724,7 @@ export class MainScene extends Phaser.Scene {
         const tex = this.textures.exists(texKey) ? texKey : 'wolf-avatar';
         const enemy = this.spawnEnemyUnit(finalDef, espawn.x, espawn.y, tex);
         enemy.roomIndex = espawn.roomIndex;
+        enemy.vaultFeatureId = espawn.vaultFeatureId ?? null;
       }
     }
 
@@ -2746,8 +2798,9 @@ export class MainScene extends Phaser.Scene {
     // Room exploration check (first entry per room per floor awards +2 Perception EXP to living members inside)
     this.checkRoomExploration();
 
-    // Stepping on hidden cache check (immediate reveal on step)
+    // Stepping on hidden cache/feature check (immediate reveal on step)
     this.checkCacheStepping();
+    this.checkRevealedChestTrapPerception();
 
     // Periodic 1000ms hidden cache detection loop (Chebyshev radius 3-4 tiles)
     this.cacheDetectionAccumulatorMs += delta;
@@ -3035,17 +3088,23 @@ export class MainScene extends Phaser.Scene {
   }
 
   public checkCacheStepping(): void {
-    if (this.undiscoveredCaches.length === 0) return;
-    const stepReveals = findStepReveals(this.undiscoveredCaches, this.party);
+    const features = this.undiscoveredFeatures.length > 0
+      ? this.undiscoveredFeatures
+      : this.undiscoveredCaches.map((c, i) => ({ id: `cache_${i}`, kind: 'cache' as const, ...c, stepReveal: true }));
+    if (features.length === 0) return;
+    const stepReveals = findStepReveals(features, this.party);
     for (const reveal of stepReveals) {
-      this.revealHiddenCache(reveal.cache, reveal.revealer);
+      this.revealHiddenFeature(reveal.cache as HiddenFeature, reveal.revealer);
     }
   }
 
   public checkCacheDetection(): void {
-    if (this.undiscoveredCaches.length === 0) return;
+    const features = this.undiscoveredFeatures.length > 0
+      ? this.undiscoveredFeatures
+      : this.undiscoveredCaches.map((c, i) => ({ id: `cache_${i}`, kind: 'cache' as const, ...c, stepReveal: true }));
+    if (features.length === 0) return;
     const detectionReveals = runDetectionTick(
-      this.undiscoveredCaches,
+      features,
       this.party,
       this.cacheDetectionRng,
       (m) => {
@@ -3058,17 +3117,59 @@ export class MainScene extends Phaser.Scene {
       }
     );
     for (const reveal of detectionReveals) {
-      this.revealHiddenCache(reveal.cache, reveal.revealer);
+      this.revealHiddenFeature(reveal.cache as HiddenFeature, reveal.revealer);
     }
   }
 
   public revealHiddenCache(cache: { x: number; y: number; roomIndex: number }, revealer: Player): void {
-    const idx = this.undiscoveredCaches.findIndex(c => c.x === cache.x && c.y === cache.y);
-    if (idx !== -1) {
-      this.undiscoveredCaches.splice(idx, 1);
+    const existing = this.undiscoveredFeatures.find(f => f.kind === 'cache' && f.x === cache.x && f.y === cache.y);
+    const feature: HiddenFeature = existing || {
+      id: `cache_${cache.x}_${cache.y}`,
+      kind: 'cache',
+      x: cache.x,
+      y: cache.y,
+      roomIndex: cache.roomIndex,
+      stepReveal: true
+    };
+    this.revealHiddenFeature(feature, revealer);
+  }
+
+  public revealHiddenFeature(feature: HiddenFeature, revealer: Player): void {
+    const fIdx = this.undiscoveredFeatures.findIndex(f => f.id === feature.id);
+    if (fIdx !== -1) {
+      this.undiscoveredFeatures.splice(fIdx, 1);
     }
-    this.hud?.showToast(`👁️ ${revealer.entityName} spotted a Hidden Cache!`, 'info');
-        revealer.progression.addProficiencyExp('perception', 10);
+    if (feature.kind === 'cache') {
+      const cIdx = this.undiscoveredCaches.findIndex(c => c.x === feature.x && c.y === feature.y);
+      if (cIdx !== -1) {
+        this.undiscoveredCaches.splice(cIdx, 1);
+      }
+    }
+    if (!this.revealedFeatures.some(f => f.id === feature.id)) {
+      this.revealedFeatures.push(feature);
+    }
+
+    const kindLabels: Record<string, string> = {
+      cache: 'Hidden Cache',
+      secret_door: 'Secret Door',
+      lever: 'Hidden Lever',
+      locked_chest: 'Locked Chest'
+    };
+    const label = kindLabels[feature.kind] || 'Hidden Feature';
+    this.hud?.showToast(`👁️ ${revealer.entityName} spotted a ${label}!`, 'info');
+    EventLog.getInstance().add('room', `${revealer.entityName} spotted a ${label} at (${feature.x}, ${feature.y})`, {
+      featureId: feature.id,
+      kind: feature.kind,
+      x: feature.x,
+      y: feature.y
+    });
+
+    const puzzleCfg = DataLoader.getInstance().getPuzzleConfig();
+    const percExp = feature.kind === 'cache'
+      ? 10
+      : (puzzleCfg.perceptionExpOnReveal[feature.kind] ?? 10);
+    revealer.progression.addProficiencyExp('perception', percExp);
+
     if (revealer.progression.isClassUnlocked('explorer')) {
       revealer.progression.addClassExp('explorer', 15);
     }
@@ -3076,7 +3177,518 @@ export class MainScene extends Phaser.Scene {
       const luckCfg = DataLoader.getInstance().getLuckConfig();
       revealer.progression.addClassExp('treasure_hunter', luckCfg.treasureHunter?.expPerHiddenCacheRevealed ?? 25);
     }
-    this.spawnGatheringNode(cache.x, cache.y, 'hidden_cache');
+
+    if (feature.kind === 'cache') {
+      this.spawnGatheringNode(feature.x, feature.y, 'hidden_cache');
+      return;
+    }
+
+    if (feature.kind === 'secret_door') {
+      const tiles = feature.tiles && feature.tiles.length > 0 ? feature.tiles : [{ x: feature.x, y: feature.y }];
+      const sprites: Phaser.GameObjects.Sprite[] = [];
+      if (this.add?.sprite) {
+        for (const t of tiles) {
+          const sp = this.add.sprite(
+            t.x * this.tileSize + this.tileSize / 2,
+            t.y * this.tileSize + this.tileSize / 2,
+            'secret-door'
+          ).setDepth(15).setInteractive({ useHandCursor: true });
+          sp.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev?: Phaser.Types.Input.EventData) => {
+            ev?.stopPropagation?.();
+            this.openFeatureActionPrompt(feature);
+          });
+          sprites.push(sp);
+        }
+      }
+      this.puzzleFeatureSprites.set(feature.id, sprites);
+    } else if (feature.kind === 'lever') {
+      if (this.add?.sprite) {
+        const tex = feature.data?.pulled ? 'hidden-lever-pulled' : 'hidden-lever';
+        const sp = this.add.sprite(
+          feature.x * this.tileSize + this.tileSize / 2,
+          feature.y * this.tileSize + this.tileSize / 2,
+          tex
+        ).setDepth(15).setInteractive({ useHandCursor: true });
+        sp.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev?: Phaser.Types.Input.EventData) => {
+          ev?.stopPropagation?.();
+          this.openFeatureActionPrompt(feature);
+        });
+        this.puzzleFeatureSprites.set(feature.id, [sp]);
+      }
+    } else if (feature.kind === 'locked_chest') {
+      if (this.add?.sprite) {
+        const tex = feature.data?.opened
+          ? 'locked-chest-open'
+          : feature.data?.jammed
+            ? 'locked-chest-jammed'
+            : 'locked-chest';
+        const sp = this.add.sprite(
+          feature.x * this.tileSize + this.tileSize / 2,
+          feature.y * this.tileSize + this.tileSize / 2,
+          tex
+        ).setDepth(15).setInteractive({ useHandCursor: true });
+        sp.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev?: Phaser.Types.Input.EventData) => {
+          ev?.stopPropagation?.();
+          this.openFeatureActionPrompt(feature);
+        });
+        this.puzzleFeatureSprites.set(feature.id, [sp]);
+      }
+      this.checkChestTrapPerceptionForFeature(feature);
+    }
+  }
+
+  public isVaultClosed(vaultFeatureId: string): boolean {
+    return this.closedVaultIds.has(vaultFeatureId);
+  }
+
+  public getPuzzleActor(): Player | undefined {
+    const selected = this.getSelectedMembers ? this.getSelectedMembers().find(m => m.state !== 'downed' && m.state !== 'dead') : undefined;
+    if (selected) return selected;
+    const leader = this.party?.[0];
+    if (leader && leader.state !== 'downed' && leader.state !== 'dead') return leader;
+    return this.party?.find(m => m.state !== 'downed' && m.state !== 'dead');
+  }
+
+  private getChebyshevDistToFeature(actor: { gridPos: GridPos }, feature: HiddenFeature): number {
+    if (feature.tiles && feature.tiles.length > 0) {
+      return Math.min(...feature.tiles.map(t => Math.max(Math.abs(actor.gridPos.x - t.x), Math.abs(actor.gridPos.y - t.y))));
+    }
+    return Math.max(Math.abs(actor.gridPos.x - feature.x), Math.abs(actor.gridPos.y - feature.y));
+  }
+
+  public getActionableNearbyFeature(actor?: Player): HiddenFeature | null {
+    const resolved = actor || this.getPuzzleActor();
+    if (!resolved) return null;
+    for (const f of this.revealedFeatures) {
+      if (f.kind === 'secret_door' && f.data?.opened) continue;
+      if (f.kind === 'lever' && f.data?.pulled) continue;
+      if (f.kind === 'locked_chest' && (f.data?.opened || f.data?.jammed)) continue;
+      if (f.kind === 'cache') continue;
+      if (this.getChebyshevDistToFeature(resolved, f) <= 1) {
+        return f;
+      }
+    }
+    return null;
+  }
+
+  public getPuzzleContextInfo(): {
+    feature: HiddenFeature;
+    actionType: 'pick_door' | 'pull_lever' | 'disarm_trap' | 'pick_chest';
+    buttonLabel: string;
+    disabled: boolean;
+    disabledReason?: string;
+  } | null {
+    const actor = this.getPuzzleActor();
+    if (!actor) return null;
+    const feature = this.getActionableNearbyFeature(actor);
+    if (!feature) return null;
+    const picks = actor.getItemCount('lockpick');
+
+    if (feature.kind === 'lever') {
+      return {
+        feature,
+        actionType: 'pull_lever',
+        buttonLabel: '⚙️ Pull Lever [5]',
+        disabled: false
+      };
+    }
+
+    if (feature.kind === 'locked_chest' && feature.data?.trapped && feature.data?.trapSpotted && !feature.data?.trapDisarmed && !feature.data?.trapTriggered) {
+      return {
+        feature,
+        actionType: 'disarm_trap',
+        buttonLabel: picks > 0 ? '🛠 Disarm Trap [5]' : '🛠 Disarm Trap (0 picks) [5]',
+        disabled: picks <= 0,
+        disabledReason: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : undefined
+      };
+    }
+
+    return {
+      feature,
+      actionType: feature.kind === 'secret_door' ? 'pick_door' : 'pick_chest',
+      buttonLabel: `🔓 Pick Lock (${picks} picks) [5]`,
+      disabled: picks <= 0,
+      disabledReason: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : undefined
+    };
+  }
+
+  public triggerPuzzleContextAction(): void {
+    const actor = this.getPuzzleActor();
+    if (!actor) return;
+    const info = this.getPuzzleContextInfo();
+    if (!info) return;
+    if (info.disabled) {
+      this.hud?.showToast(info.disabledReason || 'Craft Lockpicks at the Blacksmith', 'warn');
+      return;
+    }
+    if (info.actionType === 'pull_lever') {
+      this.pullLever(info.feature, actor);
+    } else if (info.actionType === 'disarm_trap') {
+      this.disarmChestTrap(info.feature, actor);
+    } else if (info.actionType === 'pick_door') {
+      this.pickSecretDoor(info.feature, actor);
+    } else if (info.actionType === 'pick_chest') {
+      this.pickLockedChest(info.feature, actor);
+    }
+  }
+
+  public openFeatureActionPrompt(feature: HiddenFeature): void {
+    const actor = this.getPuzzleActor();
+    if (!actor) return;
+    if (this.getChebyshevDistToFeature(actor, feature) > 1) {
+      this.hud?.showToast('Move closer (within 1 tile) to interact.', 'info');
+      return;
+    }
+    const picks = actor.getItemCount('lockpick');
+    const actions: Array<{ id: string; label: string; disabled?: boolean; title?: string; onClick: () => void }> = [];
+
+    if (feature.kind === 'secret_door') {
+      if (feature.data?.opened) return;
+      actions.push({
+        id: 'pick',
+        label: `🔓 Pick Lock (${picks} picks)`,
+        disabled: picks <= 0,
+        title: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : undefined,
+        onClick: () => {
+          this.pickSecretDoor(feature, actor);
+          this.hud?.closePuzzleActionPrompt();
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: '🚪 Secret Vault Door',
+        subtitle: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : `Actor: ${actor.entityName}`,
+        actions
+      });
+    } else if (feature.kind === 'lever') {
+      actions.push({
+        id: 'pull',
+        label: '⚙️ Pull Lever',
+        onClick: () => {
+          this.pullLever(feature, actor);
+          this.hud?.closePuzzleActionPrompt();
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: '⚙️ Hidden Lever',
+        subtitle: feature.data?.pulled ? 'Already pulled.' : `Actor: ${actor.entityName}`,
+        actions
+      });
+    } else if (feature.kind === 'locked_chest') {
+      if (feature.data?.opened || feature.data?.jammed) return;
+      const tier = (feature.data?.tier || 'simple') as ChestTier;
+      const tierTitle = tier.charAt(0).toUpperCase() + tier.slice(1);
+      if (feature.data?.trapped && feature.data?.trapSpotted && !feature.data?.trapDisarmed && !feature.data?.trapTriggered) {
+        actions.push({
+          id: 'disarm',
+          label: '🛠 Disarm Trap',
+          disabled: picks <= 0,
+          title: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : undefined,
+          onClick: () => {
+            this.disarmChestTrap(feature, actor);
+            this.openFeatureActionPrompt(feature);
+          }
+        });
+      }
+      actions.push({
+        id: 'pick',
+        label: `🔓 Pick Lock (${picks} picks)`,
+        disabled: picks <= 0,
+        title: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : undefined,
+        onClick: () => {
+          this.pickLockedChest(feature, actor);
+          this.hud?.closePuzzleActionPrompt();
+        }
+      });
+      this.hud?.openPuzzleActionPrompt({
+        featureId: feature.id,
+        title: `🧰 ${tierTitle} Locked Chest`,
+        subtitle: picks <= 0 ? 'Craft Lockpicks at the Blacksmith' : `Actor: ${actor.entityName}`,
+        actions
+      });
+    }
+  }
+
+  public openVaultDoors(vaultFeatureId: string): void {
+    const vaultFeature = this.revealedFeatures.find(f => f.id === vaultFeatureId)
+      || this.undiscoveredFeatures.find(f => f.id === vaultFeatureId);
+    if (!vaultFeature) return;
+
+    vaultFeature.data = vaultFeature.data || {};
+    vaultFeature.data.opened = true;
+    this.closedVaultIds.delete(vaultFeatureId);
+
+    const tiles = vaultFeature.tiles && vaultFeature.tiles.length > 0
+      ? vaultFeature.tiles
+      : [{ x: vaultFeature.x, y: vaultFeature.y }];
+    for (const t of tiles) {
+      if (this.gridMatrix?.[t.y]) {
+        this.gridMatrix[t.y][t.x] = 0;
+      }
+      this.tilemap?.putTileAt?.(0, t.x, t.y, false, 0);
+    }
+    this.pathfinder?.updateGrid(this.gridMatrix);
+
+    const sprites = this.puzzleFeatureSprites.get(vaultFeatureId);
+    if (sprites) {
+      for (const s of sprites) s?.destroy?.();
+      this.puzzleFeatureSprites.delete(vaultFeatureId);
+    }
+  }
+
+  public pickSecretDoor(feature: HiddenFeature, actor: Player): void {
+    if (feature.data?.opened) return;
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    const res = LockpickingSystem.getInstance().attemptPuzzleLockpick({
+      memberProgression: actor.progression,
+      memberName: actor.entityName,
+      rng: this.puzzleInteractionRng,
+      luckRng: this.puzzleInteractionRng,
+      playerEntity: actor,
+      penalty: cfg.vault.doorLockPenalty,
+      minSuccessRate: 0.05,
+      successExp: cfg.lockpickExp.doorSuccess,
+      failExp: cfg.lockpickExp.fail,
+      maxAttempts: 3,
+      breakOnThreeFails: false,
+      grantLoot: false,
+      actorOnlyPicks: true,
+      targetLabel: 'Secret Door'
+    });
+
+    if (res.success) {
+      this.openVaultDoors(feature.id);
+      this.hud?.showToast(`🔓 ${actor.entityName} unlocked the Secret Door! (+${res.expGained} Lockpicking EXP)`, 'success');
+      EventLog.getInstance().add('progression', `${actor.entityName} picked Secret Door (+${res.expGained} Lockpicking EXP)`, {
+        featureId: feature.id,
+        expGained: res.expGained
+      });
+    } else {
+      this.hud?.showToast(res.message, 'warn');
+      EventLog.getInstance().add('progression', `${actor.entityName} failed to pick Secret Door (+${res.expGained} Lockpicking EXP)`, {
+        featureId: feature.id,
+        expGained: res.expGained
+      });
+    }
+  }
+
+  public pullLever(feature: HiddenFeature, actor: Player): void {
+    if (feature.data?.pulled) {
+      this.hud?.showToast("The lever won't budge.", 'info');
+      return;
+    }
+    feature.data = feature.data || {};
+    feature.data.pulled = true;
+
+    const sprites = this.puzzleFeatureSprites.get(feature.id);
+    if (sprites && sprites[0] && typeof sprites[0].setTexture === 'function') {
+      sprites[0].setTexture('hidden-lever-pulled');
+    }
+
+    const targetVaultId = feature.data.targetVaultId as string;
+    const wasVaultClosed = Boolean(targetVaultId && this.isVaultClosed(targetVaultId));
+    if (targetVaultId && wasVaultClosed) {
+      this.openVaultDoors(targetVaultId);
+      const cfg = DataLoader.getInstance().getPuzzleConfig();
+      actor.progression.addProficiencyExp('lockpicking', cfg.lockpickExp.lever);
+      this.hud?.showToast('A grinding sound echoes… the vault is open!', 'success');
+      EventLog.getInstance().add('progression', `${actor.entityName} pulled Hidden Lever and opened the vault (+${cfg.lockpickExp.lever} Lockpicking EXP)`, {
+        featureId: feature.id,
+        expGained: cfg.lockpickExp.lever
+      });
+    } else {
+      this.hud?.showToast('The lever clicks, though the vault is already open.', 'info');
+      EventLog.getInstance().add('room', `${actor.entityName} pulled Hidden Lever (vault already open)`, {
+        featureId: feature.id
+      });
+    }
+  }
+
+  public checkRevealedChestTrapPerception(): void {
+    for (const f of this.revealedFeatures) {
+      if (f.kind === 'locked_chest' && f.data?.trapped && !f.data?.trapSpotted && !f.data?.trapDisarmed && !f.data?.trapTriggered && !f.data?.opened && !f.data?.jammed) {
+        this.checkChestTrapPerceptionForFeature(f);
+      }
+    }
+  }
+
+  private checkChestTrapPerceptionForFeature(feature: HiddenFeature): void {
+    if (!feature.data?.trapped || feature.data?.trapSpotted || feature.data?.trapDisarmed || feature.data?.trapTriggered) return;
+    let rolled = this.trapRolledMembers.get(feature.id);
+    if (!rolled) {
+      rolled = new Set<string>();
+      this.trapRolledMembers.set(feature.id, rolled);
+    }
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    for (const member of this.party) {
+      if (member.state === 'dead' || member.state === 'downed') continue;
+      const mKey = member.entityName || String(this.party.indexOf(member));
+      if (rolled.has(mKey)) continue;
+      const dist = Math.max(Math.abs(member.gridPos.x - feature.x), Math.abs(member.gridPos.y - feature.y));
+      if (dist <= 1) {
+        rolled.add(mKey);
+        const perks = CraftingSystem.getCrafterPerks(member, 'perception');
+        const level = member.progression.getProficiencyLevel('perception');
+        const chance = Math.min(0.90, 0.05 + 0.01 * level + (perks.detectionBonusChance ?? 0) + (perks.keenSearchBonus ?? 0));
+        if (this.puzzleInteractionRng() < chance) {
+          feature.data.trapSpotted = true;
+          member.progression.addProficiencyExp('perception', cfg.perceptionExpOnReveal.trap);
+          this.hud?.showToast(`⚠️ ${member.entityName} spotted a trap on the Locked Chest!`, 'warn');
+          EventLog.getInstance().add('room', `${member.entityName} spotted a trap on Locked Chest (+${cfg.perceptionExpOnReveal.trap} Perception EXP)`, {
+            featureId: feature.id
+          });
+          if (this.add?.text) {
+            const marker = this.add.text(
+              feature.x * this.tileSize + this.tileSize / 2,
+              feature.y * this.tileSize - 6,
+              '⚠️',
+              { fontSize: '14px' }
+            ).setOrigin(0.5).setDepth(20);
+            this.puzzleTrapMarkers.set(feature.id, marker);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  public triggerChestTrap(feature: HiddenFeature, actor: Player): void {
+    if (!feature.data?.trapped || feature.data?.trapDisarmed || feature.data?.trapTriggered) return;
+    feature.data.trapTriggered = true;
+    const marker = this.puzzleTrapMarkers.get(feature.id);
+    if (marker) {
+      marker.destroy?.();
+      this.puzzleTrapMarkers.delete(feature.id);
+    }
+
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    const trapType = feature.data.trapType || cfg.trap.types[Math.floor(this.puzzleInteractionRng() * cfg.trap.types.length)] || 'blade';
+
+    if (trapType === 'poison') {
+      const poisonDef = DataLoader.getInstance().getStatusEffect('poison');
+      if (poisonDef) {
+        actor.applyStatusEffect(poisonDef);
+      }
+      this.hud?.showToast(`☠️ ${actor.entityName} triggered a Poison Trap!`, 'error');
+      EventLog.getInstance().add('damage', `${actor.entityName} triggered a Poison Chest Trap`, {
+        featureId: feature.id,
+        trapType: 'poison'
+      });
+    } else {
+      const dmg = Math.max(1, Math.round(actor.maxHp * cfg.trap.bladeDamagePercent));
+      actor.takeDamage(dmg, 'Chest Trap');
+      this.hud?.showToast(`💥 ${actor.entityName} triggered a Blade Trap (-${dmg} HP)!`, 'error');
+      EventLog.getInstance().add('damage', `${actor.entityName} took ${dmg} damage from Chest Trap (blade)`, {
+        featureId: feature.id,
+        trapType: 'blade',
+        damage: dmg
+      });
+    }
+  }
+
+  public disarmChestTrap(feature: HiddenFeature, actor: Player): void {
+    if (!feature.data?.trapped || feature.data?.trapDisarmed || feature.data?.trapTriggered) return;
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    const res = LockpickingSystem.getInstance().attemptPuzzleLockpick({
+      memberProgression: actor.progression,
+      memberName: actor.entityName,
+      rng: this.puzzleInteractionRng,
+      luckRng: this.puzzleInteractionRng,
+      playerEntity: actor,
+      penalty: cfg.trap.disarmPenalty,
+      minSuccessRate: 0.05,
+      successExp: cfg.lockpickExp.disarm,
+      failExp: cfg.lockpickExp.fail,
+      maxAttempts: 1,
+      breakOnThreeFails: false,
+      grantLoot: false,
+      actorOnlyPicks: true,
+      targetLabel: 'Chest Trap'
+    });
+
+    if (res.success) {
+      feature.data.trapDisarmed = true;
+      const marker = this.puzzleTrapMarkers.get(feature.id);
+      if (marker) {
+        marker.destroy?.();
+        this.puzzleTrapMarkers.delete(feature.id);
+      }
+      this.hud?.showToast(`🛠 ${actor.entityName} disarmed the Chest Trap! (+${res.expGained} Lockpicking EXP)`, 'success');
+      EventLog.getInstance().add('progression', `${actor.entityName} disarmed Chest Trap (+${res.expGained} Lockpicking EXP)`, {
+        featureId: feature.id,
+        expGained: res.expGained
+      });
+    } else {
+      this.triggerChestTrap(feature, actor);
+    }
+  }
+
+  public pickLockedChest(feature: HiddenFeature, actor: Player): void {
+    if (feature.data?.opened || feature.data?.jammed) return;
+    const cfg = DataLoader.getInstance().getPuzzleConfig();
+    const tier = (feature.data?.tier || 'simple') as ChestTier;
+    const tierCfg = cfg.chest.tiers[tier] || cfg.chest.tiers.simple;
+    const bonusRolls = feature.data?.trapped ? cfg.trap.bonusLootRolls : 0;
+
+    const res = LockpickingSystem.getInstance().attemptPuzzleLockpick({
+      memberProgression: actor.progression,
+      memberName: actor.entityName,
+      rng: this.puzzleInteractionRng,
+      luckRng: this.puzzleInteractionRng,
+      playerEntity: actor,
+      penalty: tierCfg.lockPenalty,
+      minSuccessRate: 0.05,
+      successExp: Math.round(cfg.lockpickExp.chestSuccess * tierCfg.expMultiplier),
+      failExp: cfg.lockpickExp.fail,
+      fullBreakExp: LockpickingSystem.FULL_BREAK_EXP,
+      maxAttempts: 3,
+      breakOnThreeFails: true,
+      grantLoot: true,
+      lootRolls: tierCfg.lootRolls + bonusRolls,
+      actorOnlyPicks: true,
+      targetLabel: `${tier} Locked Chest`,
+      onBeforeSuccessLoot: () => {
+        if (feature.data?.trapped && !feature.data?.trapDisarmed && !feature.data?.trapTriggered) {
+          this.triggerChestTrap(feature, actor);
+        }
+      }
+    });
+
+    const sprites = this.puzzleFeatureSprites.get(feature.id);
+    if (res.success) {
+      feature.data = feature.data || {};
+      feature.data.opened = true;
+      if (sprites && sprites[0] && typeof sprites[0].setTexture === 'function') {
+        sprites[0].setTexture('locked-chest-open');
+      }
+      this.hud?.showToast(res.message, 'success');
+      EventLog.getInstance().add('item', `${actor.entityName} opened ${tier} Locked Chest (+${res.expGained} Lockpicking EXP)`, {
+        featureId: feature.id,
+        tier,
+        expGained: res.expGained,
+        rewardCount: res.rewards.length
+      });
+    } else if (res.boxBroken) {
+      feature.data = feature.data || {};
+      feature.data.jammed = true;
+      if (sprites && sprites[0] && typeof sprites[0].setTexture === 'function') {
+        sprites[0].setTexture('locked-chest-jammed');
+      }
+      this.hud?.showToast(res.message, 'error');
+      EventLog.getInstance().add('progression', `${actor.entityName} jammed ${tier} Locked Chest (+${res.expGained} Lockpicking EXP)`, {
+        featureId: feature.id,
+        tier,
+        expGained: res.expGained
+      });
+    } else {
+      this.hud?.showToast(res.message, 'warn');
+      EventLog.getInstance().add('progression', `${actor.entityName} failed to pick ${tier} Locked Chest (+${res.expGained} Lockpicking EXP)`, {
+        featureId: feature.id,
+        tier,
+        expGained: res.expGained
+      });
+    }
   }
 
   /**

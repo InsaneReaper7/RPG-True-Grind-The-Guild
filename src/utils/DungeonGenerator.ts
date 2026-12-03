@@ -5,6 +5,8 @@ import {
   type EnemySpawnDef,
   type BushSpawnDef,
   type GridPos,
+  type HiddenFeature,
+  type ChestTier,
   TileType
 } from '../types/game.ts';
 import { GameState } from '../systems/GameState.ts';
@@ -42,6 +44,7 @@ export class DungeonGenerator {
       forceBossEnemyId?: string;
       isTutorialComplete?: boolean;
       grove?: { staffObtained: boolean; misses: number };
+      puzzles?: boolean;
     }
   ): GeneratedDungeon {
     const width = config.mapWidth;
@@ -1462,6 +1465,369 @@ export class DungeonGenerator {
       }
     }
 
+    // 10. Puzzles & Vaults Pass (Pure: uses dedicated puzzleRng seeded floorSeed * 59 + 4127)
+    const hiddenFeatures: HiddenFeature[] = hiddenCaches.map((c, idx) => ({
+      id: `cache_${idx}`,
+      kind: 'cache',
+      x: c.x,
+      y: c.y,
+      roomIndex: c.roomIndex,
+      stepReveal: true
+    }));
+
+    const puzzlesEnabled = options?.puzzles !== false;
+    if (puzzlesEnabled && isTutorialComplete) {
+      const puzzleSeed = options?.seed ?? options?.currentFloorSeed ?? 1;
+      const puzzleRng = DungeonGenerator.createRng(puzzleSeed * 59 + 4127);
+      const puzzleConfig = DataLoader.getInstance().getPuzzleConfig();
+
+      const shuffleWithPuzzleRng = <T>(arr: T[]): T[] => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(puzzleRng() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      };
+
+      const pickRegularEnemyWithPuzzleRng = (): string => {
+        if (regionEnemyPool) {
+          const totalWeight = regionEnemyPool.reduce((sum, e) => sum + (e.weight || 1), 0);
+          let roll = puzzleRng() * totalWeight;
+          for (const entry of regionEnemyPool) {
+            const w = entry.weight || 1;
+            if (roll < w) return entry.enemyId;
+            roll -= w;
+          }
+          return regionEnemyPool[0].enemyId;
+        }
+        return fallbackEnemyPool[Math.floor(puzzleRng() * fallbackEnemyPool.length)];
+      };
+
+      const allOccupied = new Set<string>();
+      allOccupied.add(`${portalPos.x},${portalPos.y}`);
+      allOccupied.add(`${crystalPos.x},${crystalPos.y}`);
+      for (const e of enemySpawns) allOccupied.add(`${e.x},${e.y}`);
+      for (const b of bushSpawns) allOccupied.add(`${b.x},${b.y}`);
+      for (const wt of waterTiles) allOccupied.add(`${wt.x},${wt.y}`);
+      for (const c of hiddenCaches) allOccupied.add(`${c.x},${c.y}`);
+      if (overgrownGrove?.treantPos) {
+        allOccupied.add(`${overgrownGrove.treantPos.x},${overgrownGrove.treantPos.y}`);
+      }
+
+      const getFreeInteriorTiles = (room: DungeonRoom): GridPos[] => {
+        const xStart = room.width > 3 ? room.x + 1 : room.x;
+        const xEnd = room.width > 3 ? room.x + room.width - 2 : room.x + room.width - 1;
+        const yStart = room.height > 3 ? room.y + 1 : room.y;
+        const yEnd = room.height > 3 ? room.y + room.height - 2 : room.y + room.height - 1;
+        const tiles: GridPos[] = [];
+        for (let y = yStart; y <= yEnd; y++) {
+          for (let x = xStart; x <= xEnd; x++) {
+            if (gridMatrix[y]?.[x] === 0 && !allOccupied.has(`${x},${y}`)) {
+              tiles.push({ x, y });
+            }
+          }
+        }
+        if (tiles.length === 0) {
+          for (let y = room.y; y < room.y + room.height; y++) {
+            for (let x = room.x; x < room.x + room.width; x++) {
+              if (gridMatrix[y]?.[x] === 0 && !allOccupied.has(`${x},${y}`)) {
+                tiles.push({ x, y });
+              }
+            }
+          }
+        }
+        return shuffleWithPuzzleRng(tiles);
+      };
+
+      const cacheRoomIds = new Set(hiddenCaches.map(c => c.roomIndex));
+      let vaultRoom: DungeonRoom | null = null;
+
+      // 10a. Secret Vault Room & Secret Doors
+      if (floorNumber >= puzzleConfig.vault.minFloor && puzzleRng() < puzzleConfig.vault.chancePerFloor) {
+        const vaultCandidates = shuffleWithPuzzleRng(
+          rooms.filter(r =>
+            (r.type === 'gathering' || r.type === 'light_combat' || r.type === 'heavy_combat') &&
+            r.id !== 0 &&
+            r.id !== crystalRoomIdx &&
+            r.id !== overgrownGrove?.roomIndex &&
+            !cacheRoomIds.has(r.id)
+          )
+        );
+
+        for (const candidate of vaultCandidates) {
+          const doorways: GridPos[] = [];
+          const seenDoor = new Set<string>();
+          const pushDoorIfValid = (dx: number, dy: number) => {
+            const key = `${dx},${dy}`;
+            if (!seenDoor.has(key) && gridMatrix[dy]?.[dx] === 0) {
+              seenDoor.add(key);
+              doorways.push({ x: dx, y: dy });
+            }
+          };
+
+          for (let y = candidate.y; y < candidate.y + candidate.height; y++) {
+            pushDoorIfValid(candidate.x - 1, y);
+            pushDoorIfValid(candidate.x + candidate.width, y);
+          }
+          for (let x = candidate.x; x < candidate.x + candidate.width; x++) {
+            pushDoorIfValid(x, candidate.y - 1);
+            pushDoorIfValid(x, candidate.y + candidate.height);
+          }
+
+          if (doorways.length === 0) continue;
+          // Change 4: Reject if any doorway tile holds an existing spawn, node, dig spot, cache, portal, or crystal
+          if (doorways.some(d => allOccupied.has(`${d.x},${d.y}`))) continue;
+
+          // Seal check: BFS from portalPos with candidate room + doorways blocked
+          const blocked = new Set<string>(seenDoor);
+          for (let y = candidate.y; y < candidate.y + candidate.height; y++) {
+            for (let x = candidate.x; x < candidate.x + candidate.width; x++) {
+              blocked.add(`${x},${y}`);
+            }
+          }
+
+          const startKey = `${portalPos.x},${portalPos.y}`;
+          if (blocked.has(startKey)) continue;
+
+          const visited = new Set<string>([startKey]);
+          const queue: GridPos[] = [{ x: portalPos.x, y: portalPos.y }];
+          let head = 0;
+          while (head < queue.length) {
+            const cur = queue[head++];
+            const dirs = [
+              { x: cur.x + 1, y: cur.y },
+              { x: cur.x - 1, y: cur.y },
+              { x: cur.x, y: cur.y + 1 },
+              { x: cur.x, y: cur.y - 1 }
+            ];
+            for (const n of dirs) {
+              if (n.x < 0 || n.x >= width || n.y < 0 || n.y >= height) continue;
+              const nKey = `${n.x},${n.y}`;
+              if (visited.has(nKey) || blocked.has(nKey)) continue;
+              if (gridMatrix[n.y]?.[n.x] === 0) {
+                visited.add(nKey);
+                queue.push(n);
+              }
+            }
+          }
+
+          if (!visited.has(`${crystalPos.x},${crystalPos.y}`)) continue;
+
+          let allOtherRoomsReachable = true;
+          for (const r of rooms) {
+            if (r.id === candidate.id) continue;
+            let roomReachable = false;
+            for (let y = r.y; y < r.y + r.height && !roomReachable; y++) {
+              for (let x = r.x; x < r.x + r.width; x++) {
+                if (visited.has(`${x},${y}`)) {
+                  roomReachable = true;
+                  break;
+                }
+              }
+            }
+            if (!roomReachable) {
+              allOtherRoomsReachable = false;
+              break;
+            }
+          }
+          if (!allOtherRoomsReachable) continue;
+
+          // Candidate passed seal check!
+          vaultRoom = candidate;
+          const vaultFeatureId = 'vault_door';
+          for (const d of doorways) {
+            gridMatrix[d.y][d.x] = 1;
+            allOccupied.add(`${d.x},${d.y}`);
+          }
+
+          hiddenFeatures.push({
+            id: vaultFeatureId,
+            kind: 'secret_door',
+            x: doorways[0].x,
+            y: doorways[0].y,
+            roomIndex: vaultRoom.id,
+            tiles: doorways,
+            stepReveal: false,
+            data: { opened: false, vaultRoomId: vaultRoom.id }
+          });
+
+          const freeTiles = getFreeInteriorTiles(vaultRoom);
+          let tilePtr = 0;
+
+          if (vaultRoom.type === 'light_combat' || vaultRoom.type === 'heavy_combat') {
+            const existingEnemies = enemySpawns.filter(e => e.roomIndex === vaultRoom!.id);
+            for (const e of existingEnemies) {
+              e.vaultFeatureId = vaultFeatureId;
+            }
+            const targetCount = existingEnemies.length * puzzleConfig.vault.enemyMultiplier;
+            const extraCount = Math.max(0, targetCount - existingEnemies.length);
+            // Change 3: Region elite only, no fallback to config.eliteEnemyId
+            const regionEliteId = currentRegion?.eliteEnemyId ?? null;
+            let hasElite = Boolean(regionEliteId && existingEnemies.some(e => e.enemyId === regionEliteId));
+
+            if (regionEliteId && !hasElite && extraCount === 0 && existingEnemies.length > 0) {
+              existingEnemies[0].enemyId = regionEliteId;
+              hasElite = true;
+            }
+
+            for (let i = 0; i < extraCount && tilePtr < freeTiles.length; i++) {
+              const pos = freeTiles[tilePtr++];
+              let enemyId: string;
+              if (regionEliteId && !hasElite) {
+                enemyId = regionEliteId;
+                hasElite = true;
+              } else {
+                enemyId = pickRegularEnemyWithPuzzleRng();
+              }
+              enemySpawns.push({
+                enemyId,
+                x: pos.x,
+                y: pos.y,
+                roomIndex: vaultRoom.id,
+                vaultFeatureId
+              });
+              allOccupied.add(`${pos.x},${pos.y}`);
+            }
+          } else if (vaultRoom.type === 'gathering') {
+            const existingNodes = bushSpawns.filter(b => b.roomIndex === vaultRoom!.id);
+            const targetCount = existingNodes.length * puzzleConfig.vault.nodeMultiplier;
+            const extraCount = Math.max(0, targetCount - existingNodes.length);
+            const nodeTypes = ['foraging_bush', 'woodcutting_tree', 'mining_rock', 'stone_outcrop'];
+            for (let i = 0; i < extraCount && tilePtr < freeTiles.length; i++) {
+              const pos = freeTiles[tilePtr++];
+              const nodeTypeId = nodeTypes[Math.floor(puzzleRng() * nodeTypes.length)];
+              bushSpawns.push({
+                x: pos.x,
+                y: pos.y,
+                roomIndex: vaultRoom.id,
+                nodeTypeId
+              });
+              allOccupied.add(`${pos.x},${pos.y}`);
+            }
+          }
+
+          // Vault Sturdy locked chest (never trapped)
+          if (tilePtr < freeTiles.length) {
+            const chestPos = freeTiles[tilePtr++];
+            allOccupied.add(`${chestPos.x},${chestPos.y}`);
+            hiddenFeatures.push({
+              id: 'vault_chest',
+              kind: 'locked_chest',
+              x: chestPos.x,
+              y: chestPos.y,
+              roomIndex: vaultRoom.id,
+              stepReveal: true,
+              data: {
+                tier: 'sturdy' as ChestTier,
+                trapped: false,
+                trapType: null,
+                trapSpotted: false,
+                trapDisarmed: false,
+                trapTriggered: false,
+                opened: false,
+                jammed: false,
+                isVaultChest: true
+              }
+            });
+          }
+
+          // Hidden Lever in a different non-entrance, non-boss room
+          const leverRooms = shuffleWithPuzzleRng(
+            rooms.filter(r =>
+              r.type !== 'entrance' &&
+              r.type !== 'boss' &&
+              r.id !== vaultRoom!.id &&
+              r.id !== overgrownGrove?.roomIndex
+            )
+          );
+          for (const lr of leverRooms) {
+            const lTiles = getFreeInteriorTiles(lr);
+            if (lTiles.length > 0) {
+              const lPos = lTiles[0];
+              allOccupied.add(`${lPos.x},${lPos.y}`);
+              hiddenFeatures.push({
+                id: 'vault_lever',
+                kind: 'lever',
+                x: lPos.x,
+                y: lPos.y,
+                roomIndex: lr.id,
+                stepReveal: true,
+                data: {
+                  pulled: false,
+                  targetVaultId: vaultFeatureId
+                }
+              });
+              break;
+            }
+          }
+
+          break;
+        }
+      }
+
+      // 10b. Locked & Trapped Chests
+      if (floorNumber >= puzzleConfig.chest.minFloor) {
+        const bandCfg = puzzleConfig.chest.tierWeightsByFloorBand.find(b => floorNumber <= b.maxFloor)
+          ?? puzzleConfig.chest.tierWeightsByFloorBand[puzzleConfig.chest.tierWeightsByFloorBand.length - 1];
+
+        const rollChestTier = (): ChestTier => {
+          const total = bandCfg.simple + bandCfg.sturdy + bandCfg.masterwork;
+          let r = puzzleRng() * total;
+          if (r < bandCfg.simple) return 'simple';
+          r -= bandCfg.simple;
+          if (r < bandCfg.sturdy) return 'sturdy';
+          return 'masterwork';
+        };
+
+        for (let slot = 0; slot < puzzleConfig.chest.maxPerFloor; slot++) {
+          if (puzzleRng() >= puzzleConfig.chest.chancePerSlot) continue;
+          const chestRooms = shuffleWithPuzzleRng(
+            rooms.filter(r =>
+              r.type !== 'entrance' &&
+              r.type !== 'boss' &&
+              r.id !== vaultRoom?.id &&
+              r.id !== overgrownGrove?.roomIndex
+            )
+          );
+          for (const cr of chestRooms) {
+            const cTiles = getFreeInteriorTiles(cr);
+            if (cTiles.length === 0) continue;
+            const cPos = cTiles[0];
+            allOccupied.add(`${cPos.x},${cPos.y}`);
+            const tier = rollChestTier();
+            const trapped = puzzleRng() < puzzleConfig.chest.trapChance;
+            const trapTypes = puzzleConfig.trap.types;
+            const trapType = trapped && trapTypes.length > 0
+              ? trapTypes[Math.floor(puzzleRng() * trapTypes.length)]
+              : null;
+            hiddenFeatures.push({
+              id: `chest_${slot}`,
+              kind: 'locked_chest',
+              x: cPos.x,
+              y: cPos.y,
+              roomIndex: cr.id,
+              stepReveal: true,
+              data: {
+                tier,
+                trapped,
+                trapType,
+                trapSpotted: false,
+                trapDisarmed: false,
+                trapTriggered: false,
+                opened: false,
+                jammed: false,
+                isVaultChest: false
+              }
+            });
+            break;
+          }
+        }
+      }
+    }
+
     return {
       width,
       height,
@@ -1477,6 +1843,7 @@ export class DungeonGenerator {
       overgrownGrove,
       groveEligible,
       hiddenCaches,
+      hiddenFeatures,
       crystalRoomIdx
     };
   }

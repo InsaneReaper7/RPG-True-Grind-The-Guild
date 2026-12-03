@@ -1,0 +1,90 @@
+================================================================
+RUNNING MILESTONE 38: LOCKPICKING & LOCKED BOX TESTS
+================================================================
+
+--- TEST 1: Lockpicking Proficiency Setup, Hidden-until-Level-1 & Curve ---
+[Progression] +50 EXP for 'lockpicking' (Tester). Current: Level 1 (0/54 EXP)
+[Progression] Recorded tx 'lockpicking': +50 EXP for Tester, resulting total: Level 1 (0/54 EXP)
+[Progression] LEVEL UP! 'lockpicking' is now Level 1! (Gained 1 level(s))
+[Progression] ✨ SKILL DISCOVERED: 'lockpicking' reached Level 1 by Tester! ✨
+✓ PASS: Lockpicking proficiency initialized, curve verified, and hidden-until-Level-1 confirmed.
+
+--- TEST 2: Success Rate Calculation & Long-Term Mastery Curve ---
+✓ PASS: Lockpicking success rates scale linearly from 25% to 100% (+0.75%/level).
+
+--- TEST 3: Attempt Without Locked Box in Inventory ---
+✓ PASS: Safely blocks attempts with 0 boxes.
+
+--- TEST 4: Attempt With Zero Lockpicks in Inventory ---
+✓ PASS: Safely blocks attempt with zero lockpicks without consuming box or granting EXP.
+
+--- TEST 5: Single Lockpick Attempt (1 Lockpick on Hand) ---
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (5/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (5/54 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 1 lockpick without opening the Locked Box. Tester gained +5 Lockpicking EXP.
+  ✓ 5A PASS: 1-lockpick failure consumed lockpick, preserved box untouched, and granted +5 token EXP.
+[Progression] +35 EXP for 'lockpicking' (Tester). Current: Level 1 (35/54 EXP)
+[Progression] Recorded tx 'lockpicking': +35 EXP for Tester, resulting total: Level 1 (35/54 EXP)
+[Lockpicking] ✨ Success! Tester picked the Locked Box on roll 1 (+35 Lockpicking EXP)! Found: Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1. (Lockpick survived intact)
+  ✓ 5B PASS: 1-lockpick success kept lockpick unconsumed, consumed box, and granted +35 EXP.
+
+--- TEST 6: Two Lockpicks Attempt (2 Lockpicks on Hand) ---
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (5/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (5/54 EXP)
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (10/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (10/54 EXP)
+[Lockpicking] ⚠️ Lockpicking attempt stopped! Spent 2 lockpicks without opening the Locked Box. Tester gained +10 Lockpicking EXP.
+  ✓ 6A PASS: 2-lockpick failure sequence consumed 2 picks, preserved box untouched, and granted +10 EXP.
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (5/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (5/54 EXP)
+[Progression] +35 EXP for 'lockpicking' (Tester). Current: Level 1 (40/54 EXP)
+[Progression] Recorded tx 'lockpicking': +35 EXP for Tester, resulting total: Level 1 (40/54 EXP)
+[Lockpicking] ✨ Success! Tester picked the Locked Box on roll 2 (+40 Lockpicking EXP)! Found: Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1. (1 lockpick broke)
+  ✓ 6B PASS: 2-lockpick mixed sequence consumed 1 pick, kept winning pick, opened box, and granted 40 EXP.
+
+--- TEST 7: Committed 3-Lockpick Attempt & Box Break Gamble ---
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (5/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (5/54 EXP)
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (10/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (10/54 EXP)
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (15/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (15/54 EXP)
+[Progression] +15 EXP for 'lockpicking' (Tester). Current: Level 1 (30/54 EXP)
+[Progression] Recorded tx 'lockpicking': +15 EXP for Tester, resulting total: Level 1 (30/54 EXP)
+[Lockpicking] 💥 Lockpicking failed! All 3 lockpicks broke and the lock jammed. Converted to Broken Lockbox. Tester gained +30 Lockpicking EXP (doubled gamble bonus)!
+  ✓ 7A PASS: Full 3-fail sequence broke box, consumed 3 picks, and awarded doubled gamble bonus of 30 EXP.
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (5/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (5/54 EXP)
+[Progression] +5 EXP for 'lockpicking' (Tester). Current: Level 1 (10/54 EXP)
+[Progression] Recorded tx 'lockpicking': +5 EXP for Tester, resulting total: Level 1 (10/54 EXP)
+[Progression] +35 EXP for 'lockpicking' (Tester). Current: Level 1 (45/54 EXP)
+[Progression] Recorded tx 'lockpicking': +35 EXP for Tester, resulting total: Level 1 (45/54 EXP)
+[Lockpicking] ✨ Success! Tester picked the Locked Box on roll 3 (+45 Lockpicking EXP)! Found: Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1. (2 lockpicks broke)
+  ✓ 7B PASS: Mixed sequence (Fail, Fail, Success) awarded exactly 45 EXP with NO doubled break bonus.
+[Progression] +35 EXP for 'lockpicking' (Tester). Current: Level 1 (35/54 EXP)
+[Progression] Recorded tx 'lockpicking': +35 EXP for Tester, resulting total: Level 1 (35/54 EXP)
+[Lockpicking] ✨ Success! Tester picked the Locked Box on roll 1 (+35 Lockpicking EXP)! Found: Research Points x10, Ore x5, Spider Silk x2, Bandage x2, Revive Potion x1, Bone Necklace x1. (Lockpick survived intact)
+  ✓ 7C PASS: First roll success kept all 3 lockpicks intact and awarded +35 EXP.
+
+--- TEST 8: Blacksmithing Bench Recipes & Net Scrap Loss ---
+  ✓ 8A PASS: Lockpick recipe verified (Level 0 requirement, yields 1 Lockpick).
+  ✓ 8B PASS: Smelt recipe verified (1 Broken Lockbox, Level 0 requirement, yields exactly 2 Steel Scrap).
+  ✓ 8C PASS: Lockbox reclamation confirmed: recovery yields 2 Steel Scrap.
+
+--- TEST 9: Failed-roll EXP Token Analysis ---
+  ✓ 9 PASS: Standard failure EXP is 5 (~14% of success), confirming it is non-viable for deliberate failure grinding.
+
+--- TEST 10: 20 Simulated Openings — Reward Table & Asset Integrity ---
+  Simulated 20 Boxes: Total RP: 315, Materials: 190, Consumables: 47, Rare Drops: 7
+✓ PASS: All 20 simulated boxes produced strictly established, functional game assets with zero dead currencies.
+
+--- TEST 11: Tier 0 Locksmith Class Definition & Unlock at Level 10 ---
+[Progression] +86 EXP for 'lockpicking' (Rogue). Current: Level 10 (0/90 EXP)
+[Progression] Recorded tx 'lockpicking': +86 EXP for Rogue, resulting total: Level 10 (0/90 EXP)
+[Progression] LEVEL UP! 'lockpicking' is now Level 10! (Gained 1 level(s))
+[Progression] Class Unlocked: Locksmith (locksmith) for Rogue!
+✓ PASS: Locksmith class correctly unlocks upon reaching Lockpicking Level 10.
+
+================================================================
+ALL REVISED MILESTONE 38 UNIT TESTS PASSED SUCCESSFULLY! ✓
+================================================================

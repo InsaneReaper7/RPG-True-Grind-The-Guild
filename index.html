@@ -2816,13 +2816,14 @@
       <div id="party-portraits-hud">
         <div class="party-portraits-header">
           <span class="party-portraits-title">Party Control</span>
-          <div style="display: flex; align-items: center;">
+          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
             <button id="party-reselect-all-btn" class="party-reselect-btn" type="button" title="Reselect entire party (Hotkey: G)">👥 All [G]</button>
             <button id="gathering-mode-toggle-btn" class="gathering-mode-btn" type="button" title="Toggle Gathering Mode (Hotkey: F)">🌿 Gather [F]</button>
             <button id="tame-btn" class="gathering-mode-btn tame-hud-btn" type="button" title="Tame Target (Hotkey: Q)" style="display: none; background: #059669; border-color: #10b981;">🐾 Tame [Q]</button>
             <button id="camp-make-btn" class="gathering-mode-btn camp-hud-btn" type="button" title="Make Camp (Hotkey: C)" style="display: none; background: #c2410c; border-color: #f97316;">🏕️ Make Camp [C]</button>
             <button id="camp-cook-btn" class="gathering-mode-btn camp-hud-btn" type="button" title="Cook at Campfire" style="display: none; background: #ea580c; border-color: #f97316;">🍲 Cook at Campfire</button>
             <button id="camp-break-btn" class="gathering-mode-btn camp-hud-btn" type="button" title="Break Camp" style="display: none; background: #b91c1c; border-color: #ef4444;">⛺ Break Camp</button>
+            <button id="puzzle-context-btn" class="gathering-mode-btn camp-hud-btn" type="button" title="Interact with Puzzle (Hotkey: 5)" style="display: none; background: #7c3aed; border-color: #a78bfa;">🔓 Pick Lock [5]</button>
           </div>
         </div>
         <div id="party-portraits-list" class="party-portraits-grid">
@@ -4018,5 +4019,13 @@
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>
+  <div id="puzzle-action-prompt" style="display: none; position: fixed; bottom: 135px; left: 50%; transform: translateX(-50%); z-index: 9500; background: rgba(15, 23, 42, 0.96); border: 1px solid #a78bfa; border-radius: 8px; padding: 10px 14px; color: #f1f5f9; font-family: inherit; box-shadow: 0 8px 24px rgba(0,0,0,0.6); min-width: 220px; pointer-events: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px;">
+      <span id="puzzle-prompt-title" style="font-weight: 700; font-size: 13px; color: #e2e8f0;">Puzzle</span>
+      <button id="puzzle-prompt-close" type="button" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 14px; padding: 0 4px;">✕</button>
+    </div>
+    <div id="puzzle-prompt-subtitle" style="font-size: 11px; color: #cbd5e1; margin-bottom: 8px;"></div>
+    <div id="puzzle-prompt-actions" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+  </div>
 </body>
 </html>

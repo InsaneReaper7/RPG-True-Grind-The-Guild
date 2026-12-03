@@ -74,6 +74,13 @@ export class HUD {
   public campMakeBtnEl: HTMLButtonElement | null = null;
   public campCookBtnEl: HTMLButtonElement | null = null;
   public campBreakBtnEl: HTMLButtonElement | null = null;
+  public puzzleContextBtnEl: HTMLButtonElement | null = null;
+  private puzzlePromptEl: HTMLElement | null = null;
+  private puzzlePromptTitleEl: HTMLElement | null = null;
+  private puzzlePromptSubtitleEl: HTMLElement | null = null;
+  private puzzlePromptActionsEl: HTMLElement | null = null;
+  private puzzlePromptCloseEl: HTMLElement | null = null;
+  private activePuzzlePromptFeatureId: string | null = null;
   public isCampfireMode: boolean = false;
   public cookingParty?: Player[];
   public scene?: any;
@@ -580,6 +587,22 @@ export class HUD {
     this.campMakeBtnEl = document.getElementById('camp-make-btn') as HTMLButtonElement | null;
     this.campCookBtnEl = document.getElementById('camp-cook-btn') as HTMLButtonElement | null;
     this.campBreakBtnEl = document.getElementById('camp-break-btn') as HTMLButtonElement | null;
+    this.puzzleContextBtnEl = document.getElementById('puzzle-context-btn') as HTMLButtonElement | null;
+    if (this.puzzleContextBtnEl) {
+      this.puzzleContextBtnEl.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        if (this.puzzleContextBtnEl?.disabled) return;
+        this.triggerPuzzleContextAction();
+      };
+    }
+    this.puzzlePromptEl = document.getElementById('puzzle-action-prompt');
+    this.puzzlePromptTitleEl = document.getElementById('puzzle-prompt-title');
+    this.puzzlePromptSubtitleEl = document.getElementById('puzzle-prompt-subtitle');
+    this.puzzlePromptActionsEl = document.getElementById('puzzle-prompt-actions');
+    this.puzzlePromptCloseEl = document.getElementById('puzzle-prompt-close');
+    if (this.puzzlePromptCloseEl) {
+      this.puzzlePromptCloseEl.onclick = () => this.closePuzzleActionPrompt();
+    }
 
     // Milestone 8: Taming HUD Button & Animal Pen Modal
     this.tameBtnEl = document.getElementById('tame-btn') as HTMLButtonElement | null;
@@ -2365,7 +2388,13 @@ export class HUD {
           if (targetTag !== 'input' && targetTag !== 'textarea' && targetTag !== 'select') {
             active.useEscapeStone();
           }
+        } else if (e.key === '5' || e.code === 'Digit5') {
+          const targetTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+          if (targetTag !== 'input' && targetTag !== 'textarea' && targetTag !== 'select') {
+            active.triggerPuzzleContextAction();
+          }
         } else if (e.key === 'Escape') {
+          active.closePuzzleActionPrompt();
           active.triggerGatheringModeToggle(false);
           if (active.isAnnouncementShowing()) {
             active.dismissCurrentAnnouncement();
@@ -2471,6 +2500,80 @@ export class HUD {
     }
 
     this.updateTameButton(scene);
+    this.updatePuzzleContextButton(scene);
+  }
+
+  public triggerPuzzleContextAction(): void {
+    const scene = this.scene || (window as any).game?.scene?.getScene('MainScene');
+    if (scene && typeof scene.triggerPuzzleContextAction === 'function') {
+      scene.triggerPuzzleContextAction();
+    }
+  }
+
+  public updatePuzzleContextButton(scene?: any): void {
+    if (!this.puzzleContextBtnEl) return;
+    const s = scene || this.scene || (window as any).game?.scene?.getScene('MainScene');
+    if (this.isOutpost || !s || typeof s.getPuzzleContextInfo !== 'function') {
+      this.puzzleContextBtnEl.style.display = 'none';
+      return;
+    }
+    const info = s.getPuzzleContextInfo();
+    if (!info) {
+      this.puzzleContextBtnEl.style.display = 'none';
+      if (this.activePuzzlePromptFeatureId) {
+        this.closePuzzleActionPrompt();
+      }
+      return;
+    }
+
+    this.puzzleContextBtnEl.style.display = 'inline-block';
+    this.puzzleContextBtnEl.textContent = info.buttonLabel;
+    this.puzzleContextBtnEl.disabled = Boolean(info.disabled);
+    this.puzzleContextBtnEl.title = info.disabledReason || `${info.buttonLabel}`;
+    this.puzzleContextBtnEl.style.opacity = info.disabled ? '0.6' : '1';
+    this.puzzleContextBtnEl.style.cursor = info.disabled ? 'not-allowed' : 'pointer';
+  }
+
+  public openPuzzleActionPrompt(info: {
+    featureId: string;
+    title: string;
+    subtitle: string;
+    actions: Array<{ id: string; label: string; disabled?: boolean; title?: string; onClick: () => void }>;
+  }): void {
+    if (!this.puzzlePromptEl || !this.puzzlePromptTitleEl || !this.puzzlePromptSubtitleEl || !this.puzzlePromptActionsEl) return;
+    this.activePuzzlePromptFeatureId = info.featureId;
+    this.puzzlePromptTitleEl.textContent = info.title;
+    this.puzzlePromptSubtitleEl.textContent = info.subtitle;
+    this.puzzlePromptActionsEl.innerHTML = '';
+
+    for (const act of info.actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gathering-mode-btn camp-hud-btn';
+      btn.dataset.puzzleAction = act.id;
+      btn.textContent = act.label;
+      btn.disabled = Boolean(act.disabled);
+      btn.title = act.title || act.label;
+      btn.style.opacity = act.disabled ? '0.6' : '1';
+      btn.style.cursor = act.disabled ? 'not-allowed' : 'pointer';
+      btn.style.background = act.id === 'disarm' ? '#b45309' : act.id === 'pull' ? '#0f766e' : '#7c3aed';
+      btn.style.borderColor = act.id === 'disarm' ? '#f59e0b' : act.id === 'pull' ? '#14b8a6' : '#a78bfa';
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        if (btn.disabled) return;
+        act.onClick();
+      };
+      this.puzzlePromptActionsEl.appendChild(btn);
+    }
+
+    this.puzzlePromptEl.style.display = 'block';
+  }
+
+  public closePuzzleActionPrompt(): void {
+    this.activePuzzlePromptFeatureId = null;
+    if (this.puzzlePromptEl) {
+      this.puzzlePromptEl.style.display = 'none';
+    }
   }
 
   /** Campfire cooking is gated by the same research as the outpost Cooking Station. */
@@ -6276,6 +6379,12 @@ export class HUD {
       }
       if (this.campBreakBtnEl) {
         this.campBreakBtnEl.onclick = null;
+      }
+      if (this.puzzleContextBtnEl) {
+        this.puzzleContextBtnEl.onclick = null;
+      }
+      if (this.puzzlePromptCloseEl) {
+        this.puzzlePromptCloseEl.onclick = null;
       }
       HUD.activeInstance = null;
       if ((globalThis as any).activeHUD === this) (globalThis as any).activeHUD = null;

@@ -183,6 +183,12 @@ export class CombatSystem {
     this.beastCompanions = beasts;
   }
 
+  public isEnemySealedInVault(enemy: Enemy): boolean {
+    if (!enemy?.vaultFeatureId) return false;
+    const s = this.scene as any;
+    return Boolean(s && typeof s.isVaultClosed === 'function' && s.isVaultClosed(enemy.vaultFeatureId));
+  }
+
   public getEnemyTargetCandidates(): (Player | BeastCompanion)[] {
     const candidates: (Player | BeastCompanion)[] = this.party.filter(
       (m) => m.state !== 'dead' && m.state !== 'downed'
@@ -201,6 +207,7 @@ export class CombatSystem {
    * Finds the closest valid, living party member or beast companion within enemy's aggro radius and LOS.
    */
   public findBestTargetInParty(enemy: Enemy): Player | BeastCompanion | null {
+    if (this.isEnemySealedInVault(enemy)) return null;
     const enemyTile = {
       x: Math.floor(enemy.x / enemy.tileSize),
       y: Math.floor(enemy.y / enemy.tileSize)
@@ -711,6 +718,15 @@ export class CombatSystem {
       const enemy = this.enemies[i];
       // Critters are passive and skipped by the enemy-AI loop entirely (Fix #3)
       if (enemy.state === 'downed' || enemy.state === 'dead' || enemy.enemyData?.tier === 'critter') continue;
+
+      // Sealed vault enemies are explicitly inert while their vault is closed
+      if (this.isEnemySealedInVault(enemy)) {
+        enemy.isAggroed = false;
+        enemy.targetEntity = null;
+        this.enemyTargets.delete(enemy);
+        enemy.stopMovement();
+        continue;
+      }
 
       // Disable check: disabled enemy (stunned, shocked, etc.) halts movement and cannot act
       if (typeof enemy.isDisabled === 'function' ? enemy.isDisabled() : (enemy.hasStatusEffect('stun') || enemy.hasStatusEffect('shock'))) {
@@ -3239,7 +3255,7 @@ export class CombatSystem {
     const candidates: { enemy: Enemy; proj: number }[] = [];
 
     for (const enemy of this.enemies) {
-      if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed') continue;
+      if (enemy === primaryTarget || enemy.state === 'dead' || enemy.state === 'downed' || this.isEnemySealedInVault(enemy)) continue;
 
       const ex = enemy.x - primaryTarget.x;
       const ey = enemy.y - primaryTarget.y;

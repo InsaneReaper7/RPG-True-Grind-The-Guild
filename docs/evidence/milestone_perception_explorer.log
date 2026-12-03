@@ -1,0 +1,65 @@
+--- START PERCEPTION + HIDDEN CACHES + EXPLORER TESTS ---
+
+[Group 1] Determinism Fixture Verification (Seeds 1–50 against 9018d29 fixture)
+✓ PASS: All 50 floor layouts, enemy spawns, and grove data match pre-cache fixture 100%
+
+[Group 2] Room Identifier Invariant (rooms[i].id === i)
+✓ PASS: Confirmed rooms[i].id === i for all generated floors
+
+[Group 3] Hidden Caches Generation Rules & Spatial Invariants
+Average cache count over 200 floors: 1.510 (expected 1.5 ± 0.15)
+✓ PASS: Hidden caches generation and spatial placement invariants verified
+
+[Group 4] Perception Proficiency Registration & HUD Integration
+✓ PASS: Perception proficiency registered in ProgressionSystem, player.json, DataLoader, and HUD
+
+[Group 5] Explorer Class Requirements & Crafting Perks
+[Progression] Set class 'excavator' to Level 20 (0 EXP) on UnlockTester
+[Progression] Set class 'excavator' to Level 19 (0 EXP) on UnlockTester
+[Progression] Set class 'excavator' to Level 20 (0 EXP) on UnlockTester
+[Progression] Class Unlocked: Explorer (explorer) for UnlockTester!
+[Progression] Set class 'explorer' to Level 0 (0 EXP) on UnlockTester
+[Progression] Set class 'explorer' to Level 7 (0 EXP) on UnlockTester
+[Progression] Set class 'explorer' to Level 10 (0 EXP) on UnlockTester
+[Progression] Set class 'explorer' to Level 15 (0 EXP) on UnlockTester
+[Progression] Set class 'explorer' to Level 40 (0 EXP) on UnlockTester
+✓ PASS: Explorer requirements and crafter perks scale correctly and cap at 15
+
+[Group 6] Detection Formula, Range & Stepping
+[Progression] Set class 'excavator' to Level 20 (0 EXP) on Alden
+[Progression] Class Unlocked: Explorer (explorer) for Alden!
+[Progression] Set class 'explorer' to Level 15 (0 EXP) on Alden
+[Progression] Set class 'explorer' to Level 9 (0 EXP) on Alden
+[Progression] Set class 'explorer' to Level 10 (0 EXP) on Alden
+[Progression] Set class 'explorer' to Level 0 (0 EXP) on Alden
+✓ PASS: Detection roll formulas, range extensions, and stepping mechanics match spec
+
+[Group 7] Room Entry Training & Regeneration Floor Reset
+[Progression] +2 EXP for 'perception' (Hero). Current: Level 0 (2/50 EXP)
+[Progression] Recorded tx 'perception': +2 EXP for Hero, resulting total: Level 0 (2/50 EXP)
+[Progression] +2 EXP for 'perception' (Companion). Current: Level 0 (2/50 EXP)
+[Progression] Recorded tx 'perception': +2 EXP for Companion, resulting total: Level 0 (2/50 EXP)
+[Progression] +2 EXP for 'perception' (Hero). Current: Level 0 (4/50 EXP)
+[Progression] Recorded tx 'perception': +2 EXP for Hero, resulting total: Level 0 (4/50 EXP)
+[Progression] +2 EXP for 'perception' (Companion). Current: Level 0 (4/50 EXP)
+[Progression] Recorded tx 'perception': +2 EXP for Companion, resulting total: Level 0 (4/50 EXP)
+[Progression] +2 EXP for 'perception' (Hero). Current: Level 0 (6/50 EXP)
+[Progression] Recorded tx 'perception': +2 EXP for Hero, resulting total: Level 0 (6/50 EXP)
+[Progression] +2 EXP for 'perception' (Companion). Current: Level 0 (6/50 EXP)
+[Progression] Recorded tx 'perception': +2 EXP for Companion, resulting total: Level 0 (6/50 EXP)
+✓ PASS: Room entry awards +2 once per room, and resets cleanly on floor regeneration
+
+[Group 8] Data-Driven `hidden_cache` Node, Single-Use & Change 1 Perks
+[Progression] Set class 'excavator' to Level 20 (0 EXP) on Harvester
+[Progression] Class Unlocked: Explorer (explorer) for Harvester!
+[Progression] Set class 'explorer' to Level 15 (0 EXP) on Harvester
+✓ PASS: Data-driven node attributes, Change 1 bonus loot perk, class EXP, and single-use validated
+
+[Group 9] Save Snapshot Round-Trip & Old-Save Backfill
+[GameState] 🍳 Save Migration applied: Food & Cooking V2.
+[GameState] 🍳 Save Migration applied: Food & Cooking V2.
+✓ PASS: Perception survives snapshot round-trip and legacy saves backfill cleanly
+
+=======================================================
+ALL PERCEPTION + HIDDEN CACHES + EXPLORER TESTS PASSED!
+=======================================================

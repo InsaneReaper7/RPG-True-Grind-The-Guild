@@ -1,0 +1,44 @@
+{
+  "perceptionExpOnReveal": {
+    "secret_door": 15,
+    "lever": 10,
+    "locked_chest": 10,
+    "trap": 10
+  },
+  "lockpickExp": {
+    "doorSuccess": 40,
+    "chestSuccess": 35,
+    "lever": 20,
+    "disarm": 25,
+    "fail": 5
+  },
+  "vault": {
+    "minFloor": 3,
+    "chancePerFloor": 0.35,
+    "enemyMultiplier": 2,
+    "nodeMultiplier": 2,
+    "doorLockPenalty": 0.15
+  },
+  "chest": {
+    "minFloor": 2,
+    "maxPerFloor": 2,
+    "chancePerSlot": 0.5,
+    "tiers": {
+      "simple": { "lockPenalty": 0, "lootRolls": 1, "expMultiplier": 1 },
+      "sturdy": { "lockPenalty": 0.10, "lootRolls": 2, "expMultiplier": 1.5 },
+      "masterwork": { "lockPenalty": 0.20, "lootRolls": 3, "expMultiplier": 2 }
+    },
+    "tierWeightsByFloorBand": [
+      { "maxFloor": 5, "simple": 70, "sturdy": 25, "masterwork": 5 },
+      { "maxFloor": 10, "simple": 40, "sturdy": 45, "masterwork": 15 },
+      { "maxFloor": 9999, "simple": 20, "sturdy": 45, "masterwork": 35 }
+    ],
+    "trapChance": 0.3
+  },
+  "trap": {
+    "disarmPenalty": 0.10,
+    "bladeDamagePercent": 0.15,
+    "bonusLootRolls": 1,
+    "types": ["poison", "blade"]
+  }
+}
