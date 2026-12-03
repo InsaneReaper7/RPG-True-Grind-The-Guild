@@ -1,0 +1,4 @@
+{
+  "dayDurationMs": 300000,
+  "debugDayDurationOptionsMs": [120000, 180000, 300000, 480000, 600000]
+}

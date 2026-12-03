@@ -222,6 +222,7 @@ export class HUD {
   private playerRationTextEl: HTMLElement | null;
   private hudEatRationBtn: HTMLElement | null;
   private debugBtnAdvanceDay: HTMLElement | null;
+  private debugBtnDayLength: HTMLElement | null = null;
   private debugBtnGrantRation: HTMLElement | null;
   private debugBtnCycleHunger: HTMLElement | null;
   private debugBtnCycleMood: HTMLElement | null;
@@ -882,6 +883,7 @@ export class HUD {
     this.playerRationTextEl = document.getElementById('player-ration-text');
     this.hudEatRationBtn = document.getElementById('hud-eat-ration-btn');
     this.debugBtnAdvanceDay = document.getElementById('debug-btn-advance-day');
+    this.debugBtnDayLength = document.getElementById('debug-btn-day-length');
     this.debugBtnGrantRation = document.getElementById('debug-btn-grant-ration');
     this.debugBtnCycleHunger = document.getElementById('debug-btn-cycle-hunger');
     this.debugBtnCycleMood = document.getElementById('debug-btn-cycle-mood');
@@ -1718,6 +1720,16 @@ export class HUD {
     if (this.debugBtnAdvanceDay) {
       this.debugBtnAdvanceDay.onclick = () => {
         HUD.activeInstance?.debugAdvanceDay(1);
+      };
+    }
+    if (this.debugBtnDayLength) {
+      const btn = this.debugBtnDayLength;
+      const label = (ms: number) => `⏱️ Day Length: ${+(ms / 60000).toFixed(1)} min (click to cycle)`;
+      btn.textContent = label(GameState.getInstance().getDayDurationMs());
+      btn.onclick = () => {
+        const ms = GameState.getInstance().cycleDebugDayDuration();
+        btn.textContent = label(ms);
+        this.showToast(`Day length set to ${+(ms / 60000).toFixed(1)} min (debug, not saved)`, 'info', 2500);
       };
     }
     if (this.debugBtnGrantRation) {
