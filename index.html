@@ -968,6 +968,8 @@
       transform: translate(-50%, -50%);
       width: 520px;
       max-width: calc(100% - 24px);
+      max-height: calc(100% - 24px);
+      overflow-y: auto;
       background: rgba(17, 24, 39, 0.98);
       backdrop-filter: blur(10px);
       border: 2px solid #8b5cf6;
@@ -981,6 +983,102 @@
     }
     #summon-recruit-modal.active, #new-game-modal.active, #summon-fourth-modal.active, #salvage-confirm-modal.active, #drop-confirm-modal.active {
       display: flex;
+    }
+    .appearance-picker {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .appearance-preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .appearance-preview-canvas {
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid #475569;
+      display: block;
+    }
+    .appearance-randomize-btn {
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .appearance-randomize-btn:hover {
+      background: #334155;
+    }
+    .appearance-controls-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .appearance-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .appearance-row.is-disabled {
+      opacity: 0.4;
+    }
+    .appearance-row-label {
+      width: 72px;
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .appearance-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .appearance-swatch-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      padding: 0;
+    }
+    .appearance-swatch-btn.selected {
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+      transform: scale(1.1);
+    }
+    .appearance-swatch-btn:disabled {
+      cursor: not-allowed;
+    }
+    .appearance-style-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid #475569;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .appearance-style-btn.selected {
+      color: #ffffff;
+      background: #3b82f6;
+      border-color: #93c5fd;
+      font-weight: 600;
     }
     /* Stockpile Overview Modal Styles */
     #stockpile-modal {
@@ -3679,6 +3777,7 @@
           <label for="recruit-name-input" style="display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Recruit Name (1–16 chars):</label>
           <input type="text" id="recruit-name-input" maxlength="16" value="Kaelen" placeholder="Kaelen" style="width: 100%; box-sizing: border-box; padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid #475569; border-radius: 6px; color: #f1f5f9; font-size: 13px;" />
         </div>
+        <div id="recruit-appearance-picker"></div>
         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
           <label style="display: flex; align-items: center; gap: 12px; background: rgba(30, 41, 59, 0.85); padding: 10px 14px; border-radius: 8px; cursor: pointer; border: 1px solid #475569;">
             <input type="radio" name="recruit-weapon-kit" value="sword_and_shield" checked style="accent-color: #a855f7;" />
@@ -3730,6 +3829,7 @@
           <label for="fourth-name-input" style="display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Recruit Name (1–16 chars):</label>
           <input type="text" id="fourth-name-input" maxlength="16" value="Barris" placeholder="Barris" style="width: 100%; box-sizing: border-box; padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid #475569; border-radius: 6px; color: #f1f5f9; font-size: 13px;" />
         </div>
+        <div id="fourth-appearance-picker"></div>
         <div style="background: rgba(30, 41, 59, 0.85); padding: 12px 14px; border-radius: 8px; border: 1px solid #475569; margin-bottom: 20px;">
           <div style="font-weight: bold; color: #38bdf8; font-size: 13px;">✨ Fixed Starting Kit: Healing Staff</div>
           <div style="font-size: 11px; color: #94a3b8; margin-top: 4px; line-height: 1.4;">Equipped with a Healing Staff and the Minor Heal skill to sustain the party through difficult dungeon expeditions.</div>
@@ -3761,6 +3861,7 @@
           <label for="new-game-hero-name" style="display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Guild Hero Name (1–16 chars):</label>
           <input type="text" id="new-game-hero-name" maxlength="16" value="Guild Hero" placeholder="Guild Hero" style="width: 100%; box-sizing: border-box; padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid #475569; border-radius: 6px; color: #f1f5f9; font-size: 13px;" />
         </div>
+        <div id="new-game-appearance-picker"></div>
         <div style="font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 8px;">Starting Weapon Kit:</div>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;">
           <label style="display: flex; align-items: center; gap: 12px; background: rgba(30, 41, 59, 0.85); padding: 10px 14px; border-radius: 8px; cursor: pointer; border: 1px solid #475569;">

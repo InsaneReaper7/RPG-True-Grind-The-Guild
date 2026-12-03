@@ -14,6 +14,7 @@ import { GameState } from '../systems/GameState';
 import { ResearchSystem } from '../systems/ResearchSystem';
 import { CraftingSystem } from '../systems/CraftingSystem';
 import { GridPos, EnemyDef, GeneratedDungeon, DungeonRoom, GatheringNodeDef, CharacterSnapshot, TrainableStat, HiddenFeature, ChestTier } from '../types/game';
+import { getAppearanceRoleForCharacterId, getFallbackAvatarKey, resolveAppearance } from '../utils/appearance';
 import { HiddenSkillSystem } from '../systems/HiddenSkillSystem';
 import { LockpickingSystem } from '../systems/LockpickingSystem';
 import { createPassiveRng } from '../utils/rng';
@@ -560,9 +561,13 @@ export class MainScene extends Phaser.Scene {
 
     if (partySnapshots.length === 0) {
       const spawnTile = this.findOpenAdjacentTile(this.portalPos);
-      const hero = new Player(this, spawnTile.x, spawnTile.y, playerData, startingWeapon, this.tileSize, 'player-avatar', this.progressionSystem);
-      hero.id = 'hero';
+      const heroRole = getAppearanceRoleForCharacterId(playerData.id || 'hero');
+      const heroAppearance = resolveAppearance(undefined, heroRole);
+      const heroTextureKey = TextureGenerator.ensureAppearanceTexture(this, heroAppearance, 'player-avatar');
+      const hero = new Player(this, spawnTile.x, spawnTile.y, playerData, startingWeapon, this.tileSize, heroTextureKey, this.progressionSystem);
+      hero.id = playerData.id || 'hero';
       hero.entityName = playerData.name || 'Hero';
+      hero.appearance = heroAppearance;
       this.party.push(hero);
       GameState.getInstance().restoreTo(hero, this.progressionSystem, this.time.now);
     } else {
@@ -582,7 +587,10 @@ export class MainScene extends Phaser.Scene {
         if (i > 0) {
           this.bindProgressionEvents(memberProg, snap.name || `Companion ${i}`);
         }
-        const snapAvatar = snap.avatarTextureKey || (i === 0 ? 'player-avatar' : 'companion-avatar');
+        const memberRole = getAppearanceRoleForCharacterId(snap.id);
+        const resolvedAppearance = resolveAppearance(snap.appearance, memberRole);
+        snap.appearance = resolvedAppearance;
+        const snapAvatar = TextureGenerator.ensureAppearanceTexture(this, resolvedAppearance, getFallbackAvatarKey(memberRole));
         const off = spawnOffsets[i] || { x: i % 2, y: Math.floor(i / 2) };
         let spawnTile = { x: spawnAnchor.x + off.x, y: spawnAnchor.y + off.y };
         if (this.gridMatrix[spawnTile.y]?.[spawnTile.x] !== 0 || claimedSpawn.has(`${spawnTile.x},${spawnTile.y}`)) {
@@ -1880,11 +1888,13 @@ export class MainScene extends Phaser.Scene {
         construction: { level: 0, currentExp: 0 },
         fist: { level: 0, currentExp: 0 }
       };
+      const valerieAppearance = resolveAppearance(undefined, 'valerie');
       snap = {
         id: companionId,
         name: 'Valerie',
         avatarKey: 'companion-avatar',
         avatarTextureKey: 'companion-avatar',
+        appearance: valerieAppearance,
         hp: 50,
         criticalHp: 25,
         energy: 100,
@@ -1914,6 +1924,11 @@ export class MainScene extends Phaser.Scene {
     const companionProgression = new ProgressionSystem(classesData, companionName);
     this.bindProgressionEvents(companionProgression, companionName);
     const mainWeapon = dataLoader.getWeapon(snap.equippedWeaponId) || dataLoader.getWeapon('daggers')!;
+    const companionRole = getAppearanceRoleForCharacterId(companionId);
+    const resolvedCompanionAppearance = resolveAppearance(snap.appearance, companionRole);
+    snap.appearance = resolvedCompanionAppearance;
+    const companionTextureKey = TextureGenerator.ensureAppearanceTexture(this, resolvedCompanionAppearance, getFallbackAvatarKey(companionRole));
+    snap.avatarTextureKey = companionTextureKey;
     const companion = new Player(
       this,
       spawnX,
@@ -1921,7 +1936,7 @@ export class MainScene extends Phaser.Scene {
       playerData,
       mainWeapon,
       this.tileSize,
-      'companion-avatar',
+      companionTextureKey,
       companionProgression
     );
     companion.restoreFromSnapshot(snap, this.time.now);

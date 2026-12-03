@@ -1,6 +1,40 @@
 import Phaser from 'phaser';
+import type { CharacterAppearance } from '../types/game.ts';
+import { getAppearanceTextureKey } from './appearance.ts';
+import { drawAppearanceBust } from './appearanceCanvas.ts';
 
 export class TextureGenerator {
+  public static ensureAppearanceTexture(
+    scene: Phaser.Scene | null | undefined,
+    appearance: CharacterAppearance | null | undefined,
+    fallbackKey: string = 'player-avatar'
+  ): string {
+    if (!appearance || !scene?.textures) {
+      return fallbackKey;
+    }
+    const key = getAppearanceTextureKey(appearance);
+    try {
+      if (scene.textures.exists(key)) {
+        return key;
+      }
+      if (typeof scene.textures.createCanvas !== 'function') {
+        return fallbackKey;
+      }
+      const canvasTex = scene.textures.createCanvas(key, 28, 28);
+      const ctx = canvasTex?.getContext?.();
+      if (!canvasTex || !ctx || typeof ctx.beginPath !== 'function') {
+        if (typeof scene.textures.remove === 'function' && scene.textures.exists(key)) {
+          scene.textures.remove(key);
+        }
+        return fallbackKey;
+      }
+      drawAppearanceBust(ctx, 28, appearance);
+      canvasTex.refresh();
+      return key;
+    } catch {
+      return fallbackKey;
+    }
+  }
   public static generatePlaceholderTextures(scene: Phaser.Scene, tileSize: number = 32): void {
     // 1. Walkable Tile Texture
     if (!scene.textures.exists('tile-walkable')) {

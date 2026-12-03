@@ -7,7 +7,8 @@ import { Entity } from '../entities/Entity';
 import { ProgressionSystem } from '../systems/ProgressionSystem';
 import { HUD } from '../ui/HUD';
 import { GameState } from '../systems/GameState';
-import { GridPos, PlacedBuildable, CharacterSnapshot, TrainableStat, BuildableDef } from '../types/game';
+import { GridPos, PlacedBuildable, CharacterSnapshot, TrainableStat, BuildableDef, CharacterAppearance } from '../types/game';
+import { getAppearanceRoleForCharacterId, getFallbackAvatarKey, resolveAppearance } from '../utils/appearance';
 import { BuildingSystem } from '../systems/BuildingSystem';
 import { CraftingSystem } from '../systems/CraftingSystem';
 import { RoomClassifier, ClassifiedRoom } from '../systems/RoomClassifier';
@@ -245,9 +246,13 @@ export class OutpostScene extends Phaser.Scene {
     this.party = [];
 
     if (partySnapshots.length === 0) {
-      const hero = new Player(this, 4, 4, playerData, startingWeapon, this.tileSize, 'player-avatar', this.progressionSystem);
-      hero.id = 'hero';
+      const heroRole = getAppearanceRoleForCharacterId(playerData.id || 'hero');
+      const heroAppearance = resolveAppearance(undefined, heroRole);
+      const heroTextureKey = TextureGenerator.ensureAppearanceTexture(this, heroAppearance, 'player-avatar');
+      const hero = new Player(this, 4, 4, playerData, startingWeapon, this.tileSize, heroTextureKey, this.progressionSystem);
+      hero.id = playerData.id || 'hero';
       hero.entityName = playerData.name || 'Hero';
+      hero.appearance = heroAppearance;
       this.party.push(hero);
       GameState.getInstance().restoreTo(hero, this.progressionSystem, this.time.now);
     } else {
@@ -267,7 +272,10 @@ export class OutpostScene extends Phaser.Scene {
         if (i > 0) {
           this.bindProgressionEvents(memberProg, snap.name || `Companion ${i}`);
         }
-        const snapAvatar = snap.avatarTextureKey || (i === 0 ? 'player-avatar' : 'companion-avatar');
+        const memberRole = getAppearanceRoleForCharacterId(snap.id);
+        const resolvedAppearance = resolveAppearance(snap.appearance, memberRole);
+        snap.appearance = resolvedAppearance;
+        const snapAvatar = TextureGenerator.ensureAppearanceTexture(this, resolvedAppearance, getFallbackAvatarKey(memberRole));
         const off = spawnOffsets[i] || { x: i % 2, y: Math.floor(i / 2) };
         let spawnTile = { x: spawnAnchor.x + off.x, y: spawnAnchor.y + off.y };
         if (this.gridMatrix[spawnTile.y]?.[spawnTile.x] !== 0 || claimedSpawn.has(`${spawnTile.x},${spawnTile.y}`)) {
@@ -506,11 +514,11 @@ export class OutpostScene extends Phaser.Scene {
     (window as any).__spawnTestCompanion = (startingKitId?: string, customName?: string) => {
       return this.spawnTestCompanion(startingKitId, customName);
     };
-    (window as any).__summonThirdPartyMember = (startingKitId?: string, companionName?: string) => {
-      return this.summonThirdPartyMember(startingKitId, companionName);
+    (window as any).__summonThirdPartyMember = (startingKitId?: string, companionName?: string, appearance?: Partial<CharacterAppearance>) => {
+      return this.summonThirdPartyMember(startingKitId, companionName, appearance);
     };
-    (window as any).__summonFourthPartyMember = (companionName?: string) => {
-      return this.summonFourthPartyMember(companionName);
+    (window as any).__summonFourthPartyMember = (companionName?: string, appearance?: Partial<CharacterAppearance>) => {
+      return this.summonFourthPartyMember(companionName, appearance);
     };
     (window as any).__setPartyLeader = (idxOrName: number | string) => {
       let idx = -1;
@@ -1246,15 +1254,15 @@ export class OutpostScene extends Phaser.Scene {
     this.hud?.openRecruitModal();
   }
 
-  public summonThirdPartyMember(startingKitId: string = 'sword_and_shield', companionName?: string): boolean {
+  public summonThirdPartyMember(startingKitId: string = 'sword_and_shield', companionName?: string, appearance?: Partial<CharacterAppearance>): boolean {
     if (this.party.length >= 3) {
       this.hud?.showToast('Third party member is already in the guild party.', 'info', 2500);
       return false;
     }
-    return this.spawnTestCompanion(startingKitId, companionName);
+    return this.spawnTestCompanion(startingKitId, companionName, appearance);
   }
 
-  public summonFourthPartyMember(fourthMemberName?: string): boolean {
+  public summonFourthPartyMember(fourthMemberName?: string, appearance?: Partial<CharacterAppearance>): boolean {
     if (this.party.length >= 4) {
       this.hud?.showToast('Party is full (maximum 4 members)', 'warn', 3000);
       return false;
@@ -1263,7 +1271,7 @@ export class OutpostScene extends Phaser.Scene {
       this.hud?.showToast('Must have 3 party members before summoning fourth member.', 'warn', 3000);
       return false;
     }
-    const success = this.spawnTestCompanion(undefined, fourthMemberName);
+    const success = this.spawnTestCompanion(undefined, fourthMemberName, appearance);
     if (success) {
       const recruitDef = DataLoader.getInstance().getFourthMemberRecruitDef();
       const quote = recruitDef.quote || 'Our four-member expedition is complete!';
@@ -1273,7 +1281,7 @@ export class OutpostScene extends Phaser.Scene {
     return success;
   }
 
-  public spawnTestCompanion(startingKitId?: string, customName?: string): boolean {
+  public spawnTestCompanion(startingKitId?: string, customName?: string, appearance?: Partial<CharacterAppearance>): boolean {
     if (this.party.length >= 4) {
       this.hud.showToast('Party is full (maximum 4 members)', 'warn', 3000);
       return false;
@@ -1314,11 +1322,13 @@ export class OutpostScene extends Phaser.Scene {
         construction: { level: 0, currentExp: 0 },
         fist: { level: 0, currentExp: 0 }
       };
+      const valerieAppearance = resolveAppearance(undefined, 'valerie');
       snap = {
         id: companionId,
         name: 'Valerie',
         avatarKey: 'companion-avatar',
         avatarTextureKey: 'companion-avatar',
+        appearance: valerieAppearance,
         hp: 50,
         criticalHp: 25,
         energy: 100,
@@ -1339,15 +1349,20 @@ export class OutpostScene extends Phaser.Scene {
         state: 'idle'
       };
     } else if (companionIndex === 3) {
-      snap = GameState.getInstance().createFourthMemberRecruitSnapshot(recruitDef, companionName);
+      snap = GameState.getInstance().createFourthMemberRecruitSnapshot(recruitDef, companionName, appearance);
     } else {
       const kit = startingKitId || (companionIndex === 2 ? 'sword_and_shield' : 'mace');
-      snap = GameState.getInstance().createBlankRecruitSnapshot(companionName, companionId, kit);
+      snap = GameState.getInstance().createBlankRecruitSnapshot(companionName, companionId, kit, undefined, appearance);
     }
 
     const companionProgression = new ProgressionSystem(classesData, companionName);
     this.bindProgressionEvents(companionProgression, companionName);
     const mainWeapon = dataLoader.getWeapon(snap.equippedWeaponId) || dataLoader.getWeapon('daggers')!;
+    const companionRole = getAppearanceRoleForCharacterId(companionId);
+    const resolvedCompanionAppearance = resolveAppearance(snap.appearance, companionRole);
+    snap.appearance = resolvedCompanionAppearance;
+    const companionTextureKey = TextureGenerator.ensureAppearanceTexture(this, resolvedCompanionAppearance, getFallbackAvatarKey(companionRole));
+    snap.avatarTextureKey = companionTextureKey;
     const companion = new Player(
       this,
       spawnX,
@@ -1355,7 +1370,7 @@ export class OutpostScene extends Phaser.Scene {
       playerData,
       mainWeapon,
       this.tileSize,
-      'companion-avatar',
+      companionTextureKey,
       companionProgression
     );
     companion.restoreFromSnapshot(snap, this.time.now);

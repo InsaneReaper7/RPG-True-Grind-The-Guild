@@ -527,5 +527,45 @@ for (const s of skillsData.skills) {
 }
 console.log(`✓ PASS: All ${nonEmpties} skills have non-empty weapon sets and all resolved weapon IDs exist in weapons.json.\n`);
 
+// 15. Character Appearance Data Integrity (Checklist 12)
+console.log('15. Checking character appearance data integrity...');
+const appearanceData = JSON.parse(fs.readFileSync(path.join(rootDir, 'data/appearance.json'), 'utf8'));
+const hexRegex = /^#[0-9a-fA-F]{6}$/;
+
+const assertUniqueIdsAndHex = (list: any[], label: string, requireHex: boolean): Set<string> => {
+  assert.ok(Array.isArray(list) && list.length > 0, `appearance.${label} must be a non-empty array`);
+  const seen = new Set<string>();
+  for (const entry of list) {
+    assert.ok(typeof entry.id === 'string' && entry.id.length > 0, `appearance.${label} entry missing id`);
+    assert.ok(!seen.has(entry.id), `Duplicate id "${entry.id}" in appearance.${label}`);
+    seen.add(entry.id);
+    if (requireHex) {
+      assert.ok(typeof entry.hex === 'string' && hexRegex.test(entry.hex), `Invalid hex "${entry.hex}" for ${label}.${entry.id}`);
+    }
+  }
+  return seen;
+};
+
+const skinIds = assertUniqueIdsAndHex(appearanceData.skinTones, 'skinTones', true);
+const styleIds = assertUniqueIdsAndHex(appearanceData.hairStyles, 'hairStyles', false);
+const hairColorIds = assertUniqueIdsAndHex(appearanceData.hairColors, 'hairColors', true);
+const outfitIds = assertUniqueIdsAndHex(appearanceData.outfitColors, 'outfitColors', true);
+
+assert.ok(appearanceData.defaults && typeof appearanceData.defaults === 'object', 'appearance.defaults must exist');
+for (const role of ['hero', 'valerie', 'kaelen', 'barris']) {
+  const def = appearanceData.defaults[role];
+  assert.ok(def, `Missing appearance.defaults.${role}`);
+  assert.ok(skinIds.has(def.skinTone), `appearance.defaults.${role}.skinTone "${def.skinTone}" is invalid`);
+  assert.ok(styleIds.has(def.hairStyle), `appearance.defaults.${role}.hairStyle "${def.hairStyle}" is invalid`);
+  assert.ok(hairColorIds.has(def.hairColor), `appearance.defaults.${role}.hairColor "${def.hairColor}" is invalid`);
+  assert.ok(outfitIds.has(def.outfitColor), `appearance.defaults.${role}.outfitColor "${def.outfitColor}" is invalid`);
+}
+
+assert.ok(Array.isArray(appearanceData.fixed), 'appearance.fixed must be an array');
+for (const fixedRole of appearanceData.fixed) {
+  assert.ok(Boolean(appearanceData.defaults[fixedRole]), `appearance.fixed entry "${fixedRole}" must exist in defaults`);
+}
+console.log('✓ PASS: appearance.json IDs, hex colours, defaults, and fixed entries verified.\n');
+
 console.log('🎉 ALL DATA LINT CHECKS PASSED PERFECTLY!');
 

@@ -2086,3 +2086,13 @@ The following three intentional behavioural changes were reviewed and accepted b
     - `docs/evidence/sovereign_calibration.log`
     - `docs/evidence/data_lint.log`
     - `docs/evidence/full_suite.log`
+
+
+---
+
+## Checklist 12: Character Appearance (2026-12-03)
+
+- **Data & Contract (`data/appearance.json`)**: Added `skinTones`, `hairStyles`, `hairColors`, `outfitColors`, `defaults` (`hero`, `valerie`, `kaelen`, `barris`), and `fixed` (`["valerie"]`), loaded via `DataLoader.getAppearanceData()` and validated in `test/data_lint.test.ts`.
+- **Appearance → art pipeline**: The four ID lists in `data/appearance.json` (`skinTones`, `hairStyles`, `hairColors`, `outfitColors`) are the stable contract for future sprite layers. Never rename or remove existing IDs; future sprite-layer asset paths or atlases should key directly off `{ skinTone, hairStyle, hairColor, outfitColor }`.
+- **Save & Model (`src/utils/appearance.ts`, `src/entities/Player.ts`, `src/systems/GameState.ts`)**: Added `Player.appearance` and `CharacterSnapshot.appearance`. Roles are resolved by stable character ID (`getAppearanceRoleForCharacterId`), fixed roles always resolve from data, old saves migrate on load, and unknown IDs fall back to role defaults with an `EventLog` warning.
+- **Drawing & Picker (`src/utils/appearanceCanvas.ts`, `src/utils/TextureGenerator.ts`, `src/ui/appearancePicker.ts`, `src/ui/HUD.ts`)**: Shared `drawAppearanceBust` renders 28×28 px map tokens (`ensureAppearanceTexture`), `#party-portrait-avatar-<i>` portraits, and the 96×96 px picker preview, with `player-avatar`/`companion-avatar` and role icons preserved as fallbacks.

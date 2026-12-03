@@ -16,8 +16,10 @@ import type {
   GameSaveFile,
   GearItemInstance,
   RecruitDef,
-  MerchantVisitState
+  MerchantVisitState,
+  CharacterAppearance
 } from '../types/game.ts';
+import { getAppearanceRoleForCharacterId, getAppearanceTextureKey, resolveAppearance } from '../utils/appearance.ts';
 import { DataLoader } from '../utils/DataLoader.ts';
 import { LockpickingSystem } from './LockpickingSystem.ts';
 import { EventLog } from './EventLog.ts';
@@ -88,6 +90,12 @@ export class GameState {
   }
   private tamingRng: () => number = createPassiveRng(0x2a91b4c3);
   private husbandryRng: () => number = createPassiveRng(0x4b7291a5);
+  private appearancePickerOpenCount: number = 0;
+
+  public nextAppearancePickerSeed(): number {
+    this.appearancePickerOpenCount += 1;
+    return (0x5a17c3d1 + this.appearancePickerOpenCount * 7919) >>> 0;
+  }
 
   // Milestone: Tutorial & Onboarding
   private tutorialStep: number = 0;
@@ -306,7 +314,7 @@ export class GameState {
    * One-time boot initialization from player.json data.
    * Never called again after initial game start.
    */
-  public initFromPlayerData(playerData: PlayerData, startingKitId?: string, heroName?: string): void {
+  public initFromPlayerData(playerData: PlayerData, startingKitId?: string, heroName?: string, heroAppearance?: Partial<CharacterAppearance>): void {
     if (this.isInitialized) return;
 
     const resolvedKit = startingKitId ? this.resolveStartingKit(startingKitId) : null;
@@ -404,10 +412,15 @@ export class GameState {
       energy_potion: 5
     };
 
+    const resolvedHeroAppearance = resolveAppearance(heroAppearance, 'hero');
+    const heroTextureKey = getAppearanceTextureKey(resolvedHeroAppearance);
+
     const heroSnapshot: CharacterSnapshot = {
       id: playerData.id || 'hero',
       name: finalHeroName,
-      avatarKey: 'player-avatar',
+      avatarKey: heroTextureKey,
+      avatarTextureKey: heroTextureKey,
+      appearance: resolvedHeroAppearance,
       hp: playerData.maxHp,
       criticalHp: playerData.criticalHpMax,
       energy: playerData.maxEnergy,
@@ -438,11 +451,15 @@ export class GameState {
     this.discoveredProficiencies.add('daggers');
     this.discoveredProficiencies.add('bows');
 
+    const resolvedValerieAppearance = resolveAppearance(undefined, 'valerie');
+    const valerieTextureKey = getAppearanceTextureKey(resolvedValerieAppearance);
+
     const valerieSnapshot: CharacterSnapshot = {
       id: 'companion_1',
       name: 'Valerie',
-      avatarKey: 'companion-avatar',
-      avatarTextureKey: 'companion-avatar',
+      avatarKey: valerieTextureKey,
+      avatarTextureKey: valerieTextureKey,
+      appearance: resolvedValerieAppearance,
       hp: 50,
       criticalHp: 25,
       energy: 100,
@@ -480,7 +497,8 @@ export class GameState {
     name: string = 'Kaelen',
     id: string = 'companion_2',
     startingKitId: string = 'sword_and_shield',
-    rng: () => number = Math.random
+    rng: () => number = Math.random,
+    appearance?: Partial<CharacterAppearance>
   ): CharacterSnapshot {
     const validatedName = validateCharacterName(name, 'Kaelen');
     const resolvedKit = this.resolveStartingKit(startingKitId, rng);
@@ -499,11 +517,15 @@ export class GameState {
       this.discoveredProficiencies.add(resolvedKit.offhandWeaponId);
     }
 
+    const resolvedRecruitAppearance = resolveAppearance(appearance, getAppearanceRoleForCharacterId(id));
+    const recruitTextureKey = getAppearanceTextureKey(resolvedRecruitAppearance);
+
     const recruitSnapshot: CharacterSnapshot = {
       id,
       name: validatedName,
-      avatarKey: 'companion-avatar',
-      avatarTextureKey: 'companion-avatar',
+      avatarKey: recruitTextureKey,
+      avatarTextureKey: recruitTextureKey,
+      appearance: resolvedRecruitAppearance,
       hp: 50,
       criticalHp: 25,
       energy: 100,
@@ -2521,7 +2543,7 @@ export class GameState {
     };
   }
 
-  public createFourthMemberRecruitSnapshot(recruitDef?: RecruitDef, name?: string): CharacterSnapshot {
+  public createFourthMemberRecruitSnapshot(recruitDef?: RecruitDef, name?: string, appearance?: Partial<CharacterAppearance>): CharacterSnapshot {
     const dataLoader = DataLoader.getInstance();
     const def = (recruitDef && typeof recruitDef === 'object' && 'name' in recruitDef)
       ? recruitDef
@@ -2539,11 +2561,15 @@ export class GameState {
     this.discoveredProficiencies.add('staff');
     this.discoveredProficiencies.add('healing_magic');
 
+    const resolvedFourthAppearance = resolveAppearance(appearance, getAppearanceRoleForCharacterId('companion_3'));
+    const fourthTextureKey = getAppearanceTextureKey(resolvedFourthAppearance);
+
     const recruitSnapshot: CharacterSnapshot = {
       id: 'companion_3',
       name: recruitName,
-      avatarKey: def.avatarKey || 'companion-avatar',
-      avatarTextureKey: def.avatarKey || 'companion-avatar',
+      avatarKey: fourthTextureKey,
+      avatarTextureKey: fourthTextureKey,
+      appearance: resolvedFourthAppearance,
       hp: 50,
       criticalHp: 25,
       energy: 100,
@@ -2760,6 +2786,8 @@ export class GameState {
         if (!member.proficiencies.perception) {
           member.proficiencies.perception = { level: 0, currentExp: 0 };
         }
+        member.appearance = resolveAppearance(member.appearance, getAppearanceRoleForCharacterId(member.id));
+        member.avatarTextureKey = getAppearanceTextureKey(member.appearance);
       }
     }
 
@@ -3038,7 +3066,7 @@ export class GameState {
     }
   }
 
-  public resetToDefault(playerData?: PlayerData, startingKitId?: string, heroName?: string): void {
+  public resetToDefault(playerData?: PlayerData, startingKitId?: string, heroName?: string, heroAppearance?: Partial<CharacterAppearance>): void {
     this.snapshot = null;
     this.partySnapshots = [];
     this.isInitialized = false;
@@ -3084,7 +3112,7 @@ export class GameState {
 
     const data = playerData || DataLoader.getInstance().getPlayer();
     if (data) {
-      this.initFromPlayerData(data, startingKitId, heroName);
+      this.initFromPlayerData(data, startingKitId, heroName, heroAppearance);
     }
   }
 

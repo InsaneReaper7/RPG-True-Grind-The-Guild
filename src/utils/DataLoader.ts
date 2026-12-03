@@ -74,7 +74,8 @@ import type {
   BeastCompanionConfig,
   MerchantConfig,
   MerchantStockData,
-  MerchantStockEntry
+  MerchantStockEntry,
+  AppearanceData
 } from '../types/game.ts';
 import { HiddenSkillSystem } from '../systems/HiddenSkillSystem.ts';
 import { resolveGearStats, getBaseItemId, isCraftingClass, resolvePartyGearSource, getPartyGearOwnership, canEquipBowDaggerSidearm, getRarityDisplay } from './gearResolver.ts';
@@ -108,6 +109,7 @@ export class DataLoader {
   private recruitsData!: RecruitsData;
   private craftingConfigData?: CraftingConfigData;
   private introNarrativeData?: IntroNarrativeData;
+  private appearanceData?: AppearanceData;
   private enchantingRecipesData?: EnchantingRecipesData;
   private statGainsData?: StatGainsData;
   private cropsConfig?: CropsConfig;
@@ -139,7 +141,7 @@ export class DataLoader {
   }
 
   public async loadAll(): Promise<void> {
-    const [player, weapons, classes, enemies, skills, statusEffects, buildables, rooms, hiddenSkills, skillBooks, researchTree, alchemyRecipes, cookingRecipes, blacksmithRecipes, bowyerRecipes, armors, armorsmithRecipes, foods, moodEffects, dungeon, gathering, items, recruits, craftingConfig, introNarrative, enchantingRecipes, statGains, crops, cookingConfig, campConfig, craftingRanks, luckConfig, woodworkingRecipes, stonemasonRecipes, alchemyConfig, throwingConfig, gearRarity, tamingConfig, husbandryConfig, beastCompanionConfig, merchantConfig, merchantStock, tailoringRecipes, jewelcraftingRecipes, puzzleConfig] = await Promise.all([
+    const [player, weapons, classes, enemies, skills, statusEffects, buildables, rooms, hiddenSkills, skillBooks, researchTree, alchemyRecipes, cookingRecipes, blacksmithRecipes, bowyerRecipes, armors, armorsmithRecipes, foods, moodEffects, dungeon, gathering, items, recruits, craftingConfig, introNarrative, enchantingRecipes, statGains, crops, cookingConfig, campConfig, craftingRanks, luckConfig, woodworkingRecipes, stonemasonRecipes, alchemyConfig, throwingConfig, gearRarity, tamingConfig, husbandryConfig, beastCompanionConfig, merchantConfig, merchantStock, tailoringRecipes, jewelcraftingRecipes, puzzleConfig, appearance] = await Promise.all([
       fetch('/data/player.json').then((res) => res.json()),
       fetch('/data/weapons.json').then((res) => res.json()),
       fetch('/data/classes.json').then((res) => res.json()),
@@ -184,7 +186,8 @@ export class DataLoader {
       fetch('/data/merchantStock.json').then((res) => res.json()).catch(() => null),
       fetch('/data/tailoringRecipes.json').then((res) => res.json()).catch(() => null),
       fetch('/data/jewelcraftingRecipes.json').then((res) => res.json()).catch(() => null),
-      fetch('/data/puzzleConfig.json').then((res) => res.json()).catch(() => null)
+      fetch('/data/puzzleConfig.json').then((res) => res.json()).catch(() => null),
+      fetch('/data/appearance.json').then((res) => res.json()).catch(() => null)
     ]);
 
     this.playerData = player as PlayerData;
@@ -273,6 +276,9 @@ export class DataLoader {
     }
     if (introNarrative) {
       this.introNarrativeData = introNarrative as IntroNarrativeData;
+    }
+    if (appearance) {
+      this.appearanceData = appearance as AppearanceData;
     }
     if (enchantingRecipes) {
       this.enchantingRecipesData = enchantingRecipes as EnchantingRecipesData;
@@ -1565,6 +1571,54 @@ export class DataLoader {
 
   public getSalvageExpRate(): number {
     return this.craftingConfigData?.salvageExpRate ?? this.blacksmithRecipesData?.salvageExpRate ?? 0.5;
+  }
+
+  public getAppearanceData(): AppearanceData {
+    return this.appearanceData || {
+      skinTones: [
+        { id: 'porcelain', name: 'Porcelain', hex: '#f6dccb' },
+        { id: 'fair', name: 'Fair', hex: '#eac4a6' },
+        { id: 'olive', name: 'Olive', hex: '#c99a6e' },
+        { id: 'tan', name: 'Tan', hex: '#b07a4f' },
+        { id: 'brown', name: 'Brown', hex: '#8a5636' },
+        { id: 'deep', name: 'Deep', hex: '#5c3a24' }
+      ],
+      hairStyles: [
+        { id: 'cropped', name: 'Cropped' },
+        { id: 'long', name: 'Long' },
+        { id: 'ponytail', name: 'Ponytail' },
+        { id: 'braid', name: 'Braid' },
+        { id: 'topknot', name: 'Topknot' },
+        { id: 'bald', name: 'Bald', noHair: true }
+      ],
+      hairColors: [
+        { id: 'black', name: 'Black', hex: '#1f1b1a' },
+        { id: 'brown', name: 'Brown', hex: '#5a3a22' },
+        { id: 'auburn', name: 'Auburn', hex: '#8c3b1f' },
+        { id: 'blonde', name: 'Blonde', hex: '#d9b45a' },
+        { id: 'ash', name: 'Ash', hex: '#9a948c' },
+        { id: 'white', name: 'White', hex: '#e8e6e1' },
+        { id: 'crimson', name: 'Crimson', hex: '#b3242f' },
+        { id: 'azure', name: 'Azure', hex: '#2f6fd1' }
+      ],
+      outfitColors: [
+        { id: 'guild_blue', name: 'Guild Blue', hex: '#3b82f6' },
+        { id: 'violet', name: 'Violet', hex: '#8b5cf6' },
+        { id: 'forest', name: 'Forest', hex: '#15803d' },
+        { id: 'crimson', name: 'Crimson', hex: '#b91c1c' },
+        { id: 'amber', name: 'Amber', hex: '#d97706' },
+        { id: 'slate', name: 'Slate', hex: '#475569' },
+        { id: 'teal', name: 'Teal', hex: '#0d9488' },
+        { id: 'rose', name: 'Rose', hex: '#db2777' }
+      ],
+      defaults: {
+        hero: { skinTone: 'fair', hairStyle: 'cropped', hairColor: 'brown', outfitColor: 'guild_blue' },
+        valerie: { skinTone: 'olive', hairStyle: 'ponytail', hairColor: 'auburn', outfitColor: 'forest' },
+        kaelen: { skinTone: 'tan', hairStyle: 'long', hairColor: 'black', outfitColor: 'violet' },
+        barris: { skinTone: 'fair', hairStyle: 'topknot', hairColor: 'ash', outfitColor: 'slate' }
+      },
+      fixed: ['valerie']
+    };
   }
 
   public getIntroNarrative(): IntroNarrativeData {

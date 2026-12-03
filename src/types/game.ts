@@ -354,11 +354,42 @@ export interface PlayerCoating {
   hitsRemaining: number;
 }
 
+export type AppearanceRole = 'hero' | 'valerie' | 'kaelen' | 'barris';
+
+export interface CharacterAppearance {
+  skinTone: string;
+  hairStyle: string;
+  hairColor: string;
+  outfitColor: string;
+}
+
+export interface AppearanceColorOption {
+  id: string;
+  name: string;
+  hex: string;
+}
+
+export interface AppearanceHairStyleOption {
+  id: string;
+  name: string;
+  noHair?: boolean;
+}
+
+export interface AppearanceData {
+  skinTones: AppearanceColorOption[];
+  hairStyles: AppearanceHairStyleOption[];
+  hairColors: AppearanceColorOption[];
+  outfitColors: AppearanceColorOption[];
+  defaults: Record<AppearanceRole, CharacterAppearance>;
+  fixed: string[];
+}
+
 export interface CharacterSnapshot {
   id: string;
   name: string;
   avatarKey?: string;
   avatarTextureKey?: string;
+  appearance?: CharacterAppearance;
   x?: number;
   y?: number;
   hp: number;

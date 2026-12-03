@@ -1,6 +1,9 @@
 import type { Player } from '../entities/Player.ts';
 import { ProgressionSystem } from '../systems/ProgressionSystem.ts';
-import type { ClassDef, HiddenSkillDef, TrainableStat, ExpTransaction, ArmorSlot, ArmorDef, ResearchNodeDef, KnowledgeBaseTab } from '../types/game.ts';
+import type { ClassDef, HiddenSkillDef, TrainableStat, ExpTransaction, ArmorSlot, ArmorDef, ResearchNodeDef, KnowledgeBaseTab, CharacterAppearance } from '../types/game.ts';
+import { getAppearanceTextureKey, isFixedAppearanceRole, resolveAppearance } from '../utils/appearance.ts';
+import { getAppearanceDataUrl } from '../utils/appearanceCanvas.ts';
+import { renderAppearancePicker } from './appearancePicker.ts';
 import { CookingSystem } from '../systems/CookingSystem.ts';
 import { getArmorHpSplit } from '../types/game.ts';
 import { DataLoader } from '../utils/DataLoader.ts';
@@ -459,6 +462,9 @@ export class HUD {
   private summonRecruitModalEl: HTMLElement | null = null;
   private closeSummonRecruitBtn: HTMLElement | null = null;
   private confirmSummonRecruitBtn: HTMLElement | null = null;
+  private pendingHeroAppearance: CharacterAppearance | null = null;
+  private pendingRecruitAppearance: CharacterAppearance | null = null;
+  private pendingFourthAppearance: CharacterAppearance | null = null;
 
   // Milestone: Playtest Round 1 (Salvage, New Game, Fourth Recruit Modals)
   private salvageConfirmModalEl: HTMLElement | null = null;
@@ -1775,14 +1781,15 @@ export class HUD {
         const kitId = checked?.value || 'sword_and_shield';
         const nameInput = document.getElementById('recruit-name-input') as HTMLInputElement | null;
         const recruitName = nameInput?.value?.trim() || 'Kaelen';
+        const appearance = this.pendingRecruitAppearance ? { ...this.pendingRecruitAppearance } : undefined;
         const game = (window as any).game;
         const outpost = game?.scene?.getScene('OutpostScene');
         if (outpost && typeof outpost.summonThirdPartyMember === 'function') {
-          outpost.summonThirdPartyMember(kitId, recruitName);
+          outpost.summonThirdPartyMember(kitId, recruitName, appearance);
         } else if (typeof (window as any).__summonThirdPartyMember === 'function') {
-          (window as any).__summonThirdPartyMember(kitId, recruitName);
+          (window as any).__summonThirdPartyMember(kitId, recruitName, appearance);
         } else if (typeof (window as any).__spawnTestCompanion === 'function') {
-          (window as any).__spawnTestCompanion(kitId, recruitName);
+          (window as any).__spawnTestCompanion(kitId, recruitName, appearance);
         }
         this.closeRecruitModal();
         if (this.isPartyOverviewModalOpen()) {
@@ -1801,12 +1808,13 @@ export class HUD {
       confirmSummonFourthBtn.onclick = () => {
         const nameInput = document.getElementById('fourth-name-input') as HTMLInputElement | null;
         const fourthName = nameInput?.value?.trim() || 'Barris';
+        const appearance = this.pendingFourthAppearance ? { ...this.pendingFourthAppearance } : undefined;
         const game = (window as any).game;
         const outpost = game?.scene?.getScene('OutpostScene');
         if (outpost && typeof outpost.summonFourthPartyMember === 'function') {
-          outpost.summonFourthPartyMember(fourthName);
+          outpost.summonFourthPartyMember(fourthName, appearance);
         } else if (typeof (window as any).__summonFourthPartyMember === 'function') {
-          (window as any).__summonFourthPartyMember(fourthName);
+          (window as any).__summonFourthPartyMember(fourthName, appearance);
         }
         this.closeSummonFourthModal();
         if (this.isPartyOverviewModalOpen()) {
@@ -1830,7 +1838,8 @@ export class HUD {
         const heroName = nameInput?.value?.trim() || 'Guild Hero';
         const checked = document.querySelector('input[name="hero-weapon-kit"]:checked') as HTMLInputElement | null;
         const kitId = checked?.value || 'sword_and_shield';
-        this.startNewGameWithConfig(heroName, kitId);
+        const appearance = this.pendingHeroAppearance ? { ...this.pendingHeroAppearance } : undefined;
+        this.startNewGameWithConfig(heroName, kitId, appearance);
       };
     }
 
@@ -4130,6 +4139,16 @@ export class HUD {
 
   public openRecruitModal(): void {
     if (this.summonRecruitModalEl) {
+      this.pendingRecruitAppearance = resolveAppearance(undefined, 'kaelen');
+      const pickerEl = document.getElementById('recruit-appearance-picker');
+      if (pickerEl && !isFixedAppearanceRole('kaelen')) {
+        renderAppearancePicker(
+          pickerEl,
+          this.pendingRecruitAppearance,
+          (next) => { this.pendingRecruitAppearance = next; },
+          { seed: GameState.getInstance().nextAppearancePickerSeed() }
+        );
+      }
       this.summonRecruitModalEl.classList.add('active');
       disableGameKeyboard();
       setTimeout(() => {
@@ -4288,7 +4307,18 @@ export class HUD {
 
         if (avatarEl) {
           const roleIcon = i === 0 ? '👑' : i === 1 ? '🗡️' : i === 2 ? '⚔️' : (DataLoader.getInstance().getFourthMemberRecruitDef()?.avatarIcon || '🪄');
-          avatarEl.innerText = roleIcon;
+          const appearance = (member as any).appearance;
+          const dataUrl = appearance ? getAppearanceDataUrl(appearance, 28) : '';
+          if (dataUrl) {
+            const appKey = getAppearanceTextureKey(appearance);
+            if (avatarEl.dataset?.appearanceKey !== appKey) {
+              if (avatarEl.dataset) avatarEl.dataset.appearanceKey = appKey;
+              avatarEl.innerHTML = `<img src="${dataUrl}" alt="${member.entityName || 'Member'}" style="width:100%;height:100%;display:block;object-fit:contain;" />`;
+            }
+          } else {
+            if (avatarEl.dataset) delete avatarEl.dataset.appearanceKey;
+            avatarEl.innerText = roleIcon;
+          }
         }
 
         if (hotkeyEl) hotkeyEl.innerText = `[F${i + 1}]`;
@@ -4345,7 +4375,10 @@ export class HUD {
         card.classList.remove('selected', 'downed');
         card.classList.add('empty');
         if (nameEl) nameEl.innerText = '(Empty)';
-        if (avatarEl) avatarEl.innerText = '👤';
+        if (avatarEl) {
+          if (avatarEl.dataset) delete avatarEl.dataset.appearanceKey;
+          avatarEl.innerText = '👤';
+        }
         if (hotkeyEl) hotkeyEl.innerText = `[F${i + 1}]`;
         card.title = `Slot ${i + 1} (Empty)`;
         if (hpBarEl) hpBarEl.style.width = '0%';
@@ -11927,6 +11960,17 @@ export class HUD {
       nameInput.value = narrative?.defaultHeroName || 'Guild Hero';
     }
 
+    this.pendingHeroAppearance = resolveAppearance(undefined, 'hero');
+    const pickerEl = document.getElementById('new-game-appearance-picker');
+    if (pickerEl && !isFixedAppearanceRole('hero')) {
+      renderAppearancePicker(
+        pickerEl,
+        this.pendingHeroAppearance,
+        (next) => { this.pendingHeroAppearance = next; },
+        { seed: GameState.getInstance().nextAppearancePickerSeed() }
+      );
+    }
+
     modal.classList.add('active');
     disableGameKeyboard();
     setTimeout(() => {
@@ -11945,14 +11989,14 @@ export class HUD {
     enableGameKeyboard();
   }
 
-  public startNewGameWithConfig(heroName: string, kitId: string): void {
+  public startNewGameWithConfig(heroName: string, kitId: string, appearance?: Partial<CharacterAppearance>): void {
     const gameState = GameState.getInstance();
     const dataLoader = DataLoader.getInstance();
     const playerData = dataLoader.getPlayer();
 
     gameState.clearSave();
     if (playerData) {
-      gameState.resetToDefault(playerData, kitId, heroName);
+      gameState.resetToDefault(playerData, kitId, heroName, appearance ?? this.pendingHeroAppearance ?? undefined);
     }
     TutorialSystem.getInstance().reset();
     this.renderGuildGuide(TutorialSystem.getInstance().getCurrentStep());
@@ -11974,6 +12018,16 @@ export class HUD {
   public openSummonFourthModal(): void {
     const modal = document.getElementById('summon-fourth-modal');
     if (modal) {
+      this.pendingFourthAppearance = resolveAppearance(undefined, 'barris');
+      const pickerEl = document.getElementById('fourth-appearance-picker');
+      if (pickerEl && !isFixedAppearanceRole('barris')) {
+        renderAppearancePicker(
+          pickerEl,
+          this.pendingFourthAppearance,
+          (next) => { this.pendingFourthAppearance = next; },
+          { seed: GameState.getInstance().nextAppearancePickerSeed() }
+        );
+      }
       modal.classList.add('active');
       disableGameKeyboard();
       setTimeout(() => {

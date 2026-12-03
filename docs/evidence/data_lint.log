@@ -40,4 +40,7 @@
 14. Checking skill weapon sets & usability integrity...
 ✓ PASS: All 485 skills have non-empty weapon sets and all resolved weapon IDs exist in weapons.json.
 
+15. Checking character appearance data integrity...
+✓ PASS: appearance.json IDs, hex colours, defaults, and fixed entries verified.
+
 🎉 ALL DATA LINT CHECKS PASSED PERFECTLY!

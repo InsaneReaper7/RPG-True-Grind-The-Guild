@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Entity } from './Entity.ts';
-import type { PlayerData, WeaponDef, CharacterSnapshot, ArmorDef, ArmorSlot, ArmorWeightClass, FoodQuality, FoodItemInstance, StatusEffectDef, StatGainsResult, PlayerCoating } from '../types/game.ts';
+import type { PlayerData, WeaponDef, CharacterSnapshot, CharacterAppearance, ArmorDef, ArmorSlot, ArmorWeightClass, FoodQuality, FoodItemInstance, StatusEffectDef, StatGainsResult, PlayerCoating } from '../types/game.ts';
+import { getAppearanceRoleForCharacterId, resolveAppearance } from '../utils/appearance.ts';
 import type { ClassifiedRoom } from '../systems/RoomClassifier.ts';
 import { getArmorHpSplit, getArmorProficiencyId } from '../types/game.ts';
 import { GameState } from '../systems/GameState.ts';
@@ -32,6 +33,7 @@ export class Player extends Entity {
   public lastAttackTime: number = 0;
   public attackRangeTiles: number = 1;
   public avatarTextureKey: string;
+  public appearance: CharacterAppearance;
   public inventory: Map<string, number> = new Map();
   public foodItems: FoodItemInstance[] = [];
   public baseCarryCapacity: number = 45.0;
@@ -132,6 +134,7 @@ export class Player extends Entity {
     this.baseMaxHp = initialMaxHp;
     this.baseMaxCriticalHp = initialCritHpMax;
     this.avatarTextureKey = avatarKey;
+    this.appearance = resolveAppearance(undefined, getAppearanceRoleForCharacterId(this.id));
     this.moveSpeed = playerData.moveSpeed;
     this.equippedWeapon = startingWeapon ?? DataLoader.getInstance().getWeapon('fist') ?? DataLoader.getInstance().getWeapon('short_swords')!;
     this.attackRangeTiles = this.equippedWeapon?.attackRangeTiles ?? playerData.attackRangeTiles ?? 1;
@@ -1509,6 +1512,7 @@ export class Player extends Entity {
       name: this.entityName,
       avatarKey: this.avatarTextureKey,
       avatarTextureKey: this.avatarTextureKey,
+      appearance: { ...this.appearance },
       x: this.gridPos.x,
       y: this.gridPos.y,
       hp: this.hp,
@@ -1549,6 +1553,11 @@ export class Player extends Entity {
     const dataLoader = DataLoader.getInstance();
     if (snapshot.id) {
       this.id = snapshot.id;
+    }
+    const resolvedAppearance = resolveAppearance(snapshot.appearance, getAppearanceRoleForCharacterId(this.id));
+    this.appearance = resolvedAppearance;
+    if (!snapshot.appearance) {
+      snapshot.appearance = { ...resolvedAppearance };
     }
     if (snapshot.name) {
       this.entityName = snapshot.name;
