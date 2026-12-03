@@ -615,6 +615,21 @@
     .custom-modal.active {
       display: flex;
     }
+    /* Puzzle overlays (Checklist 11 Part B) are full-screen backdrops that keep .custom-modal for the
+       input guard, so undo the base class's centred-box geometry (it pushed them off-screen). */
+    #tile-puzzle-modal,
+    #rune-altar-modal {
+      top: 0;
+      left: 0;
+      transform: none;
+      width: auto;
+      max-width: none;
+      max-height: none;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
     #research-tree-modal {
       width: 1140px;
       max-width: calc(100% - 24px);
