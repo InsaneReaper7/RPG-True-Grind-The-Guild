@@ -375,6 +375,13 @@ export interface AppearanceHairStyleOption {
   noHair?: boolean;
 }
 
+/** data/clockConfig.json: how long an in-game day lasts in real time. */
+export interface ClockConfig {
+  dayDurationMs: number;
+  /** Alpha tuning aid: the Debug Panel's day-length button cycles through these (not saved). */
+  debugDayDurationOptionsMs?: number[];
+}
+
 export interface AppearanceData {
   skinTones: AppearanceColorOption[];
   hairStyles: AppearanceHairStyleOption[];

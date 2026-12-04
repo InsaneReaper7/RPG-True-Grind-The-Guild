@@ -61,7 +61,8 @@ export class GameState {
   // Milestone 7: Day/Clock, Food & Mood Systems
   private currentGameDay: number = 1;
   private dayProgressMs: number = 0;
-  private dayDurationMs: number = 60000; // 60s real-time per game day
+  /** Debug-only runtime override of the day length (not saved); null = use data/clockConfig.json. */
+  private dayDurationOverrideMs: number | null = null;
   private foodItems: FoodItemInstance[] = [];
   private isSafeZone: boolean = false;
   public static readonly DISCOVERY_RP_BONUS: number = 1;
@@ -727,7 +728,7 @@ export class GameState {
   }
 
   public getDayProgress(): number {
-    return Math.min(1.0, this.dayProgressMs / this.dayDurationMs);
+    return Math.min(1.0, this.dayProgressMs / this.getDayDurationMs());
   }
 
   public getDayProgressMs(): number {
@@ -742,7 +743,20 @@ export class GameState {
   }
 
   public getDayDurationMs(): number {
-    return this.dayDurationMs;
+    if (this.dayDurationOverrideMs !== null) return this.dayDurationOverrideMs;
+    const ms = DataLoader.getInstance().getClockConfig().dayDurationMs;
+    return Number.isFinite(ms) && ms > 0 ? ms : 300000;
+  }
+
+  /** Debug Panel: cycle the day length through clockConfig.debugDayDurationOptionsMs. Returns the new length. */
+  public cycleDebugDayDuration(): number {
+    const cfg = DataLoader.getInstance().getClockConfig();
+    const options = cfg.debugDayDurationOptionsMs && cfg.debugDayDurationOptionsMs.length > 0
+      ? cfg.debugDayDurationOptionsMs : [cfg.dayDurationMs];
+    const current = this.getDayDurationMs();
+    const idx = options.indexOf(current);
+    this.dayDurationOverrideMs = options[(idx + 1) % options.length];
+    return this.dayDurationOverrideMs;
   }
 
   public setSafeZone(safe: boolean): void {
@@ -754,16 +768,17 @@ export class GameState {
   }
 
   /**
-   * Advances clock progress. When 1 full game day elapses (60s),
+   * Advances clock progress. When 1 full game day elapses (clockConfig.dayDurationMs),
    * advances the day counter and triggers food spoilage check.
    */
   public updateClock(deltaMs: number): boolean {
     this.dayProgressMs += deltaMs;
     this.updateGardeningPlots();
     this.updateSeedMakers();
-    if (this.dayProgressMs >= this.dayDurationMs) {
-      const daysToAdvance = Math.floor(this.dayProgressMs / this.dayDurationMs);
-      this.dayProgressMs = this.dayProgressMs % this.dayDurationMs;
+    const dayDurationMs = this.getDayDurationMs();
+    if (this.dayProgressMs >= dayDurationMs) {
+      const daysToAdvance = Math.floor(this.dayProgressMs / dayDurationMs);
+      this.dayProgressMs = this.dayProgressMs % dayDurationMs;
       this.advanceGameDay(daysToAdvance);
       return true;
     }

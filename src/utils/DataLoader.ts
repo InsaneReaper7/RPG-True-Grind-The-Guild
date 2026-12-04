@@ -75,7 +75,8 @@ import type {
   MerchantConfig,
   MerchantStockData,
   MerchantStockEntry,
-  AppearanceData
+  AppearanceData,
+  ClockConfig
 } from '../types/game.ts';
 import { HiddenSkillSystem } from '../systems/HiddenSkillSystem.ts';
 import { resolveGearStats, getBaseItemId, isCraftingClass, resolvePartyGearSource, getPartyGearOwnership, canEquipBowDaggerSidearm, getRarityDisplay } from './gearResolver.ts';
@@ -110,6 +111,7 @@ export class DataLoader {
   private craftingConfigData?: CraftingConfigData;
   private introNarrativeData?: IntroNarrativeData;
   private appearanceData?: AppearanceData;
+  private clockConfigData?: ClockConfig;
   private enchantingRecipesData?: EnchantingRecipesData;
   private statGainsData?: StatGainsData;
   private cropsConfig?: CropsConfig;
@@ -141,7 +143,7 @@ export class DataLoader {
   }
 
   public async loadAll(): Promise<void> {
-    const [player, weapons, classes, enemies, skills, statusEffects, buildables, rooms, hiddenSkills, skillBooks, researchTree, alchemyRecipes, cookingRecipes, blacksmithRecipes, bowyerRecipes, armors, armorsmithRecipes, foods, moodEffects, dungeon, gathering, items, recruits, craftingConfig, introNarrative, enchantingRecipes, statGains, crops, cookingConfig, campConfig, craftingRanks, luckConfig, woodworkingRecipes, stonemasonRecipes, alchemyConfig, throwingConfig, gearRarity, tamingConfig, husbandryConfig, beastCompanionConfig, merchantConfig, merchantStock, tailoringRecipes, jewelcraftingRecipes, puzzleConfig, appearance] = await Promise.all([
+    const [player, weapons, classes, enemies, skills, statusEffects, buildables, rooms, hiddenSkills, skillBooks, researchTree, alchemyRecipes, cookingRecipes, blacksmithRecipes, bowyerRecipes, armors, armorsmithRecipes, foods, moodEffects, dungeon, gathering, items, recruits, craftingConfig, introNarrative, enchantingRecipes, statGains, crops, cookingConfig, campConfig, craftingRanks, luckConfig, woodworkingRecipes, stonemasonRecipes, alchemyConfig, throwingConfig, gearRarity, tamingConfig, husbandryConfig, beastCompanionConfig, merchantConfig, merchantStock, tailoringRecipes, jewelcraftingRecipes, puzzleConfig, appearance, clockConfig] = await Promise.all([
       fetch('/data/player.json').then((res) => res.json()),
       fetch('/data/weapons.json').then((res) => res.json()),
       fetch('/data/classes.json').then((res) => res.json()),
@@ -187,7 +189,8 @@ export class DataLoader {
       fetch('/data/tailoringRecipes.json').then((res) => res.json()).catch(() => null),
       fetch('/data/jewelcraftingRecipes.json').then((res) => res.json()).catch(() => null),
       fetch('/data/puzzleConfig.json').then((res) => res.json()).catch(() => null),
-      fetch('/data/appearance.json').then((res) => res.json()).catch(() => null)
+      fetch('/data/appearance.json').then((res) => res.json()).catch(() => null),
+      fetch('/data/clockConfig.json').then((res) => res.json()).catch(() => null)
     ]);
 
     this.playerData = player as PlayerData;
@@ -279,6 +282,9 @@ export class DataLoader {
     }
     if (appearance) {
       this.appearanceData = appearance as AppearanceData;
+    }
+    if (clockConfig) {
+      this.clockConfigData = clockConfig as ClockConfig;
     }
     if (enchantingRecipes) {
       this.enchantingRecipesData = enchantingRecipes as EnchantingRecipesData;
@@ -1039,6 +1045,23 @@ export class DataLoader {
 
   public getCrop(seedId: string): CropDef | undefined {
     return this.cropsConfig?.crops?.[seedId];
+  }
+
+  /** Game clock settings (data/clockConfig.json). Real milliseconds per in-game day. */
+  public getClockConfig(): ClockConfig {
+    if (this.clockConfigData) {
+      return this.clockConfigData;
+    }
+    try {
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        const fsModule = (globalThis as any).fs || (typeof require !== 'undefined' ? require('node:fs') : undefined);
+        if (fsModule && fsModule.existsSync('data/clockConfig.json')) {
+          this.clockConfigData = JSON.parse(fsModule.readFileSync('data/clockConfig.json', 'utf8'));
+          return this.clockConfigData!;
+        }
+      }
+    } catch { /* fallback */ }
+    return { dayDurationMs: 300000, debugDayDurationOptionsMs: [120000, 180000, 300000, 480000, 600000] };
   }
 
   public getCampConfig(): CampConfig {
