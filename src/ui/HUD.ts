@@ -3651,7 +3651,7 @@ export class HUD {
     const weaponDef = player.equippedWeapon;
     const weaponId = weaponDef.id;
     const profId = weaponDef.proficiencyId ?? ((weaponId.endsWith('_staff') || weaponId === 'staff') ? 'staff' : weaponId);
-    const stat = progression.getProficiencyStat(profId);
+    const stat = progression.peekProficiencyStat(profId) ?? { level: 0, currentExp: 0 };
     if (this.hudProficiencyRowEl) {
       if (stat.level >= 1) {
         this.hudProficiencyRowEl.style.display = 'flex';
@@ -3774,8 +3774,8 @@ export class HUD {
       const revealedSkills: { def: HiddenSkillDef; stat: TrainableStat; nextExp: number }[] = [];
 
       for (const hDef of hiddenSkills) {
-        const stat = progression.getProficiencyStat(hDef.id);
-        if (stat.level >= 1) {
+        const stat = progression.peekProficiencyStat(hDef.id);
+        if (stat && stat.level >= 1) {
           const nextExp = LevelingSystem.expForNextLevel(stat.level);
           revealedSkills.push({ def: hDef, stat, nextExp });
         }
@@ -11165,7 +11165,7 @@ export class HUD {
     const hasPartyProficiency = (statId: string): boolean => {
       if (gameState.isProficiencyDiscovered(statId)) return true;
       for (const member of party) {
-        const stat = member.progression?.getProficiencyStat(statId);
+        const stat = member.progression?.peekProficiencyStat(statId);
         if (stat && (stat.level >= 1 || stat.currentExp > 0)) return true;
         if (member.equippedWeapon?.id === statId || member.equippedWeapon?.proficiencyId === statId) return true;
         if (member.offhandWeapon?.id === statId || member.offhandWeapon?.proficiencyId === statId) return true;
@@ -11177,7 +11177,7 @@ export class HUD {
     const getPartyMaxLevel = (statId: string): number => {
       let maxLvl = 0;
       for (const member of party) {
-        const stat = member.progression?.getProficiencyStat(statId);
+        const stat = member.progression?.peekProficiencyStat(statId);
         if (stat && stat.level > maxLvl) maxLvl = stat.level;
       }
       return maxLvl;

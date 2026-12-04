@@ -197,6 +197,29 @@ export class ProgressionSystem {
     return stat;
   }
 
+  /** Read-only lookup: never creates an entry (use for UI/listing reads of arbitrary IDs). */
+  public peekProficiencyStat(id: string): TrainableStat | undefined {
+    return this.proficiencies.get(id);
+  }
+
+  /**
+   * True for an untouched entry that isn't one of the default proficiencies. These were created
+   * as a side effect of UI reads (e.g. the Knowledge Base listing every weapon ID) and are not
+   * real skills, so they are never saved and are dropped when an old save loads.
+   */
+  private isPhantomProficiency(id: string, stat: { level?: number; currentExp?: number }, defaults: Set<string>): boolean {
+    return (stat.level ?? 0) === 0 && (stat.currentExp ?? 0) === 0 && !defaults.has(id);
+  }
+
+  private getDefaultProficiencyIds(): Set<string> {
+    const saved = this.proficiencies;
+    this.proficiencies = new Map();
+    this.initDefaultProficiencies();
+    const ids = new Set(this.proficiencies.keys());
+    this.proficiencies = saved;
+    return ids;
+  }
+
   public getAllProficiencyStats(): Map<string, TrainableStat> {
     const copy = new Map<string, TrainableStat>();
     for (const [id, stat] of this.proficiencies.entries()) {
@@ -601,7 +624,9 @@ export class ProgressionSystem {
   triggerCounts?: Record<string, number>;
   } {
     const profObj: Record<string, TrainableStat> = {};
+    const defaultIds = this.getDefaultProficiencyIds();
     for (const [k, v] of this.proficiencies.entries()) {
+      if (this.isPhantomProficiency(k, v, defaultIds)) continue;
       profObj[k] = { level: v.level, currentExp: v.currentExp };
     }
     const classObj: Record<string, number> = {};
@@ -639,7 +664,10 @@ export class ProgressionSystem {
   triggerCounts?: Record<string, number>;
   }): void {
     this.initDefaultProficiencies();
+    const defaultIds = new Set(this.proficiencies.keys());
     for (const [k, v] of Object.entries(data.proficiencies)) {
+      const asStat = typeof v === 'number' ? { level: v, currentExp: 0 } : (v && typeof v === 'object' ? v : { level: 0, currentExp: 0 });
+      if (this.isPhantomProficiency(k, asStat, defaultIds)) continue;
       if (typeof v === 'number') {
         this.proficiencies.set(k, { level: v, currentExp: 0 });
       } else if (v && typeof v === 'object') {
